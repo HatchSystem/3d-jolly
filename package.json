@@ -1,0 +1,16 @@
+{
+  "name": "3d-jolly",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "model": "node scripts/export.mjs",
+    "viewer": "node scripts/build-viewer.mjs",
+    "build": "npm run model && npm run viewer",
+    "start": "node scripts/serve.mjs"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>もふ 3Dモデル</title>
+<style>
+  :root { --ink:#4a3526; --soft:#8a7462; --line:#e2d6c8; --paper:#fffdfa; --brown:#7a5640; color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: #f4f3f2; color: var(--ink); font: 14px/1.5 "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Yu Gothic UI", "Noto Sans JP", sans-serif; display: grid; grid-template-columns: 1fr 296px; overflow: hidden; }
+  #stage { position: relative; min-width: 0; min-height: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+  #loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--soft); pointer-events: none; }
+  aside { background: var(--paper); border-left: 1px solid var(--line); padding: 20px; overflow-y: auto; }
+  h2 { font-size: 13px; margin: 0 0 8px; color: var(--brown); }
+  section { margin-bottom: 22px; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .grid.three { grid-template-columns: repeat(3, 1fr); }
+  button { font: inherit; color: inherit; background: #fff; border: 1px solid var(--line); border-radius: 8px; min-height: 38px; padding: 6px 8px; cursor: pointer; text-align: center; }
+  button:hover { border-color: var(--brown); }
+  button[aria-pressed=true] { background: var(--brown); border-color: var(--brown); color: #fff; }
+  button:focus-visible { outline: 2px solid var(--brown); outline-offset: 2px; }
+  label { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+  input { accent-color: var(--brown); width: 16px; height: 16px; }
+  @media (max-width: 760px) {
+    body { grid-template-columns: 1fr; grid-template-rows: 56% 44%; }
+    aside { border-left: 0; border-top: 1px solid var(--line); padding: 16px; }
+    .grid { grid-template-columns: repeat(3, 1fr); }
+    button { min-height: 44px; }
+  }
+</style>
+</head>
+<body>
+<main id="stage"><canvas aria-label="もふの3Dモデル。ドラッグで回転できます"></canvas><div id="loading" role="status">モデルを読み込んでいます</div></main>
+<aside>
+  <section><h2>向き</h2><div class="grid three" id="views"></div></section>
+  <section><h2>表情</h2><div class="grid" id="faces"></div></section>
+  <section><h2>動き</h2><div class="grid" id="moves"></div></section>
+  <section><h2>表示</h2>
+    <label><input type="checkbox" id="spin">ゆっくり回す</label>
+    <label><input type="checkbox" id="fur" checked>毛を表示</label>
+    <label><input type="checkbox" id="wire">ワイヤーフレーム</label>
+    <label><input type="checkbox" id="bones">ボーン</label>
+  </section>
+</aside>
+<script>__MODEL__</script>
+<script type="module">__SCRIPT__</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+# もふ 3Dモデル
+
+正本画像の輪郭を実測し、three.js で立体化したキャラクターです。身長 1.0、足もとが原点、正面は +Z です。
+
+| ファイル | 用途 |
+| --- | --- |
+| `dist/mofu.glb` | 完全版。細かい下毛の層に、極細の上毛を15万本植えたもの（約83万三角形） |
+| `dist/mofu-lite.glb` | 軽量版。毛なし（約11万三角形）。ゲームやWeb、ARなど |
+| `dist/flag.glb` | 小道具の旗 |
+| `dist/viewer.html` | ダブルクリックで開くビューア（完全版を内蔵）。50MBを超えるためリポジトリには含めていません。`npm install` のあと `npm run viewer` で作れます |
+
+キャラクターのGLBには、どれも同じものが入っています。
+
+- ボーン15本: `Root / Hips / Spine / Chest / Head`、左右の `Arm / ForeArm / Hand / Leg / Foot`
+- 表情モーフ（`Face_Features`）: `Happy Joy Surprised Thinking Troubled Cry Determined Sleepy Wink Blink`
+- アニメーション: `Idle Wave Walk Jump HoldFlag Blink`
+- 色は頂点カラー。本体と顔の肌には、テクスチャを描き足すためのUVも付いています。
+- 完全版の下毛（`Fur_Under`）だけ、毛の模様のテクスチャ（GLBに内蔵）を使います。10枚の層を、層ごとに違うアルファのしきい値で抜いて毛を表しています。
+
+## 作り直す
+
+```
+npm install
+npm run build
+npm start      # http://localhost:5178
+```
+
+形は `src/shape.js`、毛と色は `src/model.js`、表情は `src/face.js`、ボーンと動きは `src/rig.js`、旗は `src/props.js`、下毛の模様は `src/furtexture.js` で調整できます。
