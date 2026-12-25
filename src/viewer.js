@@ -59,9 +59,21 @@ new ResizeObserver(() => {
   if (before !== camera.aspect) view('正面');
 }).observe(stage);
 
-const bytes = Uint8Array.from(atob(window.MODEL), (c) => c.charCodeAt(0));
-delete window.MODEL;
-const gltf = await new GLTFLoader().parseAsync(bytes.buffer, '');
+// 単一HTML版はGLBを埋め込み(MODEL)、Web公開版は隣のファイルを読み込む(MODEL_URL)
+async function modelBytes() {
+  if (window.MODEL) {
+    const bytes = Uint8Array.from(atob(window.MODEL), (c) => c.charCodeAt(0));
+    delete window.MODEL;
+    return bytes.buffer;
+  }
+  const response = await fetch(window.MODEL_URL);
+  if (!response.ok) throw new Error(`${window.MODEL_URL}: ${response.status}`);
+  return response.arrayBuffer();
+}
+const gltf = await modelBytes().then((b) => new GLTFLoader().parseAsync(b, '')).catch((e) => {
+  $('#loading').textContent = 'モデルを読み込めませんでした。ページを再読み込みしてください';
+  throw e;
+});
 const model = gltf.scene;
 const part = (n) => model.getObjectByName(n);
 const fur = [part('Fur'), part('Fur_Under')], body = part('Body'), skin = part('Face_Skin'), face = part('Face_Features');

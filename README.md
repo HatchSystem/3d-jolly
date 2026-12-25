@@ -1,5 +1,7 @@
 # もふ 3Dモデル
 
+ビューア: https://hatchsystem.github.io/3d-jolly/
+
 正本画像の輪郭を実測し、three.js で立体化したキャラクターです。身長 1.0、足もとが原点、正面は +Z です。
 
 | ファイル | 用途 |
@@ -26,6 +28,12 @@ npm start      # http://localhost:5178
 ```
 
 形は `src/shape.js`、毛と色は `src/model.js`、表情は `src/face.js`、ボーンと動きは `src/rig.js`、旗は `src/props.js`、下毛の模様は `src/furtexture.js` で調整できます。
+
+## 公開ページ
+
+`main` にプッシュすると、GitHub Actions が `npm run site` でビューアを作り、GitHub Pages に公開します。
+
+プルリクエストは受け付けていません。
 
 ## ライセンス
 

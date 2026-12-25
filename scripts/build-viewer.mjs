@@ -1,10 +1,20 @@
-// GLB を埋め込んだ、ダブルクリックで開ける単一HTMLを作る
+// ビューアを作る
+//   node scripts/build-viewer.mjs          GLB を埋め込んだ、ダブルクリックで開ける単一HTML (dist/viewer.html)
+//   node scripts/build-viewer.mjs --site   Web公開用。GLB は別ファイルのまま読み込む (site/)
 import fs from 'node:fs';
 import { build } from 'esbuild';
 
 const out = await build({ entryPoints: ['src/viewer.js'], bundle: true, minify: true, format: 'esm', target: 'es2022', write: false });
 const js = out.outputFiles[0].text.replaceAll('</script', '<\\/script');
-const model = `window.MODEL="${fs.readFileSync('dist/mofu.glb').toString('base64')}"`;
-const html = fs.readFileSync('src/viewer.html', 'utf8').replace('__MODEL__', () => model).replace('__SCRIPT__', () => js);
-fs.writeFileSync('dist/viewer.html', html);
-console.log('dist/viewer.html', (html.length / 1e6).toFixed(1), 'MB');
+const page = (model) => fs.readFileSync('src/viewer.html', 'utf8').replace('__MODEL__', () => model).replace('__SCRIPT__', () => js);
+
+if (process.argv.includes('--site')) {
+  fs.mkdirSync('site', { recursive: true });
+  fs.writeFileSync('site/index.html', page('window.MODEL_URL="mofu.glb"'));
+  for (const f of ['mofu.glb', 'mofu-lite.glb', 'flag.glb']) fs.copyFileSync(`dist/${f}`, `site/${f}`);
+  console.log('site/index.html');
+} else {
+  const html = page(`window.MODEL="${fs.readFileSync('dist/mofu.glb').toString('base64')}"`);
+  fs.writeFileSync('dist/viewer.html', html);
+  console.log('dist/viewer.html', (html.length / 1e6).toFixed(1), 'MB');
+}
