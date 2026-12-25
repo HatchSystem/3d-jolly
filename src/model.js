@@ -238,7 +238,7 @@ const SHELLS = 10, SHELL_HEIGHT = 0.0115;
 export function buildCharacter({ fur = 150000, step = 0.0078 } = {}) {
   const f = fur ? (x, y, z) => body(x, y, z) + FUR_DEPTH * smooth(0, 0.03, y) : body;
   const group = new THREE.Group();
-  group.name = 'Mofu';
+  group.name = 'Jolly';
   const bones = createBones();
   group.add(bones[0]);
   group.updateMatrixWorld(true);

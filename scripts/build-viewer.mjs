@@ -10,11 +10,11 @@ const page = (model) => fs.readFileSync('src/viewer.html', 'utf8').replace('__MO
 
 if (process.argv.includes('--site')) {
   fs.mkdirSync('site', { recursive: true });
-  fs.writeFileSync('site/index.html', page('window.MODEL_URL="mofu.glb"'));
-  for (const f of ['mofu.glb', 'mofu-lite.glb', 'flag.glb']) fs.copyFileSync(`dist/${f}`, `site/${f}`);
+  fs.writeFileSync('site/index.html', page('window.MODEL_URL="jolly.glb"'));
+  for (const f of ['jolly.glb', 'jolly-lite.glb', 'flag.glb']) fs.copyFileSync(`dist/${f}`, `site/${f}`);
   console.log('site/index.html');
 } else {
-  const html = page(`window.MODEL="${fs.readFileSync('dist/mofu.glb').toString('base64')}"`);
+  const html = page(`window.MODEL="${fs.readFileSync('dist/jolly.glb').toString('base64')}"`);
   fs.writeFileSync('dist/viewer.html', html);
   console.log('dist/viewer.html', (html.length / 1e6).toFixed(1), 'MB');
 }

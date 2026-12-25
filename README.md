@@ -1,4 +1,4 @@
-# もふ 3Dモデル
+# Jolly 3Dモデル
 
 ビューア: https://hatchsystem.github.io/3d-jolly/
 
@@ -6,8 +6,8 @@
 
 | ファイル | 用途 |
 | --- | --- |
-| `dist/mofu.glb` | 完全版。細かい下毛の層に、極細の上毛を15万本植えたもの（約83万三角形） |
-| `dist/mofu-lite.glb` | 軽量版。毛なし（約11万三角形）。ゲームやWeb、ARなど |
+| `dist/jolly.glb` | 完全版。細かい下毛の層に、極細の上毛を15万本植えたもの（約83万三角形） |
+| `dist/jolly-lite.glb` | 軽量版。毛なし（約11万三角形）。ゲームやWeb、ARなど |
 | `dist/flag.glb` | 小道具の旗 |
 | `dist/viewer.html` | ダブルクリックで開くビューア（完全版を内蔵）。50MBを超えるためリポジトリには含めていません。`npm install` のあと `npm run viewer` で作れます |
 

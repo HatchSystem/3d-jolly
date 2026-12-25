@@ -46,7 +46,7 @@ function embedFurTexture(glb) {
 
 fs.mkdirSync('dist', { recursive: true });
 // full: 毛つきの完全版 / lite: 毛なしの軽量版 / flag: 旗だけ
-const MODELS = { full: { file: 'mofu.glb' }, lite: { file: 'mofu-lite.glb', options: { fur: 0 } }, flag: { file: 'flag.glb', prop: buildFlag } };
+const MODELS = { full: { file: 'jolly.glb' }, lite: { file: 'jolly-lite.glb', options: { fur: 0 } }, flag: { file: 'flag.glb', prop: buildFlag } };
 // 例: node scripts/export.mjs lite（省略時はすべて）
 const targets = process.argv.slice(2);
 for (const { file, options, prop } of (targets.length ? targets : Object.keys(MODELS)).map((k) => MODELS[k])) {

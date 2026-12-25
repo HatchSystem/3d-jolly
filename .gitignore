@@ -1,5 +1,5 @@
 node_modules/
-# mofu.glb から `npm run viewer` で作り直せる (50MB超)
+# jolly.glb から `npm run viewer` で作り直せる (50MB超)
 dist/viewer.html
 dist/compare.html
 site/
