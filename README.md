@@ -26,3 +26,7 @@ npm start      # http://localhost:5178
 ```
 
 形は `src/shape.js`、毛と色は `src/model.js`、表情は `src/face.js`、ボーンと動きは `src/rig.js`、旗は `src/props.js`、下毛の模様は `src/furtexture.js` で調整できます。
+
+## ライセンス
+
+[MIT](LICENSE)
