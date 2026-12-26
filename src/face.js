@@ -6,7 +6,7 @@ const srgb = (r, g, b) => new THREE.Color().setRGB(r / 255, g / 255, b / 255, TH
 // ---- 肌(ほほ・ふちの陰影は頂点カラー) ----------------------------------------
 export function faceSkin(origin) {
   const rings = 44, seg = 120, pos = [], col = [], uv = [], idx = [];
-  const skin = srgb(245, 217, 184), rim = srgb(214, 172, 134), blush = srgb(246, 162, 150), c = new THREE.Color();
+  const skin = srgb(232, 210, 183), rim = srgb(204, 164, 128), blush = srgb(214, 138, 127), c = new THREE.Color();
   const put = (x, y) => {
     pos.push(x - origin.x, y - origin.y, faceZ(x, y) - origin.z);
     uv.push(0.5 + x / (2.3 * FACE.w), 0.5 + (y - FACE.y) / (2.3 * FACE.w));

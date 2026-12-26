@@ -150,7 +150,7 @@ export function armCenterX(y) {
 // 正本と同じ構図で見たときに重なるよう、顔まわりの実測値はその分だけ縮めて置く
 export const FRONT = 0.945;
 export const FX = (x) => X(x) * FRONT;
-export const FY = (y) => 0.5 + (Y(y) - 0.5) * FRONT;
+export const FY = (y) => 0.6 + (Y(y) - 0.6) * FRONT; // 正本のカメラは体の中心より少し上を向いている
 export const fpx = (v) => px(v) * FRONT;
 export const FACE = { y: FY(146), w: fpx(92.5), top: fpx(70), bottom: fpx(63), nTop: 2.35, nBottom: 3.2 };
 export function faceRadius(x, y) {
