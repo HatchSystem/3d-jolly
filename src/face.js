@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { X, Y, px, FACE, faceZ, faceRadius, smooth, lerp } from './shape.js';
+import { FX, FY, fpx, FACE, faceZ, faceRadius, smooth, lerp } from './shape.js';
 
 const srgb = (r, g, b) => new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
 
@@ -10,8 +10,8 @@ export function faceSkin(origin) {
   const put = (x, y) => {
     pos.push(x - origin.x, y - origin.y, faceZ(x, y) - origin.z);
     uv.push(0.5 + x / (2.3 * FACE.w), 0.5 + (y - FACE.y) / (2.3 * FACE.w));
-    c.copy(skin).lerp(rim, 0.25 * smooth(0.55, 0.95, faceRadius(x, y)) + 0.65 * smooth(0.9, 1.03, faceRadius(x, y)));
-    const b = [[222.5, 167], [330.5, 165.5]].reduce((m, [bx, by]) => Math.max(m, Math.exp(-(((x - X(bx)) / px(19)) ** 2) - ((y - Y(by)) / px(15)) ** 2)), 0);
+    c.copy(skin).lerp(rim, 0.25 * smooth(0.55, 0.95, faceRadius(x, y)) + 0.4 * smooth(0.9, 1.03, faceRadius(x, y)));
+    const b = [[222.5, 167], [330.5, 165.5]].reduce((m, [bx, by]) => Math.max(m, Math.exp(-(((x - FX(bx)) / fpx(19)) ** 2) - ((y - FY(by)) / fpx(15)) ** 2)), 0);
     c.lerp(blush, 0.7 * b);
     col.push(c.r, c.g, c.b);
   };
@@ -86,8 +86,8 @@ function blob(s, origin, out) {
     const e = Math.max(0, 1 - Math.abs(t) ** s.p) ** (1 / s.p);
     const slope = (2 * s.c * t) / s.a, l = Math.hypot(1, slope), h = s.b * e * Math.cos(v);
     const lx = s.a * t - (slope / l) * h, ly = s.c * t * t + h / l;
-    const x = X(s.x + lx * ct - ly * st), y = Y(s.y) + px(lx * st + ly * ct);
-    out.push(x - origin.x, y - origin.y, faceZ(x, y) + px(s.lift + s.d * e * Math.sin(v)) - origin.z);
+    const x = FX(s.x + lx * ct - ly * st), y = FY(s.y) + fpx(lx * st + ly * ct);
+    out.push(x - origin.x, y - origin.y, faceZ(x, y) + fpx(s.lift + s.d * e * Math.sin(v)) - origin.z);
   };
   point(-1, 0);
   for (let i = 1; i < NU; i++) for (let j = 0; j < NV; j++) point(-Math.cos((i / NU) * Math.PI), (j / NV) * Math.PI * 2);

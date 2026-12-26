@@ -5,7 +5,7 @@ import { createBones, createClips, weights, JOINTS } from './rig.js';
 import { faceSkin, faceFeatures, EXPRESSIONS } from './face.js';
 import { FUR_TILE } from './furtexture.js';
 
-const FUR_DEPTH = 0.0115; // 正本の輪郭は毛先なので、地肌はその分だけ内側に置く
+const FUR_DEPTH = 0.0145; // 正本の輪郭は毛先なので、地肌はその分だけ内側に置く
 const color = (hex) => new THREE.Color(hex);
 const mulberry = (a) => () => {
   a = (a + 0x6d2b79f5) | 0;
@@ -25,7 +25,7 @@ function occlusion(f, x, y, z, n) {
 }
 
 /** 顔のふちへの近さ(0..1)。開口部の内側に黒ずんだ線が出ないよう、陰を弱め法線を正面へ寄せる */
-const rimness = (x, y, z) => (z > 0 && y > 0.5 ? Math.exp(-((Math.max(0, openingDistance(x, y) + 0.011) / 0.014) ** 2)) : 0);
+const rimness = (x, y, z) => (z > 0 && y > 0.5 ? Math.exp(-((Math.max(0, openingDistance(x, y) + 0.006) / 0.014) ** 2)) : 0);
 function softenRim(n, k) {
   n.lerp(new THREE.Vector3(0, 0.25, 1), 0.7 * k).normalize();
   return n;

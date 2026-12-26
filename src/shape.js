@@ -52,21 +52,44 @@ const TORSO = spline([
   [128, 185], [129, 210], [129, 235], [127, 262], [125, 290], [128, 320], [133, 350], [138, 380], [139, 402],
   [135, 424], [126, 442], [108, 456], [80, 464], [44, 468], [0, 469],
 ]);
-const LEG = spline([[0, 425], [52, 428], [57, 445], [56, 463], [49, 482], [46, 500], [45, 512], [40, 519], [28, 522], [0, 522]]);
+const LEG = spline([[0, 425], [51, 428], [55, 445], [54, 463], [47.5, 482], [45.5, 500], [44, 512], [39, 519], [27, 522], [0, 522]]);
 
 const torsoDepth = (y) => lerp(1.0, 0.95, smooth(0.45, 0.7, y));
 // 三面図の横向きに合わせ、腰から下は頭より少し後ろに重心がある
 const torsoZ = (y) => -0.024 * (1 - smooth(0.3, 0.62, y));
 
+// 三面図の横向きを実測した、前後の厚みの補正 [高さ, 前, 後ろ]。
+// お腹は前へ、胸とお尻は控えめに、頭頂は丸く
+const DEPTH = [
+  [0.08, 0, -0.01], [0.15, -0.01, -0.04], [0.22, -0.004, -0.03], [0.3, 0.016, -0.017], [0.38, 0.02, -0.003], [0.45, 0.008, 0.006], [0.52, -0.004, -0.005],
+  [0.6, -0.016, -0.01], [0.66, -0.004, -0.005], [0.75, 0, -0.003], [0.86, -0.004, -0.006], [0.92, -0.024, -0.02], [0.96, -0.036, -0.03], [1, -0.05, -0.05],
+];
+// 段がつかないよう、表の値は曲線(Catmull-Rom)でつなぐ
+function depthFix(y, side) {
+  const n = DEPTH.length - 1;
+  if (y <= DEPTH[0][0]) return DEPTH[0][side];
+  if (y >= DEPTH[n][0]) return DEPTH[n][side];
+  let i = 1;
+  while (y > DEPTH[i][0]) i++;
+  const p = (k) => DEPTH[clamp(k, 0, n)], at = (k) => p(k)[side];
+  const h = p(i)[0] - p(i - 1)[0], t = (y - p(i - 1)[0]) / h;
+  const slope = (k) => (k <= 0 || k >= n ? 0 : (at(k + 1) - at(k - 1)) / (p(k + 1)[0] - p(k - 1)[0]));
+  const t2 = t * t, t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * at(i - 1) + (t3 - 2 * t2 + t) * h * slope(i - 1) + (-2 * t3 + 3 * t2) * at(i) + (t3 - t2) * h * slope(i);
+}
 function torso(x, y, z) {
-  const k = torsoDepth(y);
-  return profileDistance(TORSO, Math.hypot(x, (z - torsoZ(y)) / k), y);
+  const zc = z - torsoZ(y);
+  // 前と後ろで厚みを変える。境目(真横)は目立たないよう、なだらかにつなぐ
+  const fix = lerp(depthFix(y, 2), depthFix(y, 1), smooth(-0.05, 0.05, zc));
+  // 上から見た断面。体は円に近く、頭は角の丸い四角に近い(フードの縁が顔の横まで前に回り込む)
+  const n = lerp(2.15, 2.9, smooth(0.5, 0.68, y)), zz = zc / (torsoDepth(y) * (1 + fix / 0.26));
+  return profileDistance(TORSO, (Math.abs(x) ** n + Math.abs(zz) ** n) ** (1 / n), y);
 }
 
-const LEG_X = px(62);
+const LEG_X = px(63);
 function leg(x, y, z) {
-  const toe = 0.012 * (1 - smooth(0.0, 0.08, y));
-  return profileDistance(LEG, Math.hypot(x - LEG_X, (z - toe) / 1.38), y);
+  const toe = 0.005 * (1 - smooth(0.0, 0.08, y));
+  return profileDistance(LEG, Math.hypot(x - LEG_X, (z - toe) / 1.52), y);
 }
 
 // 先細りカプセル。zs は奥行き方向の扁平率
@@ -89,10 +112,11 @@ function tube(points, sub = 9) {
   return [...out, points[points.length - 1]];
 }
 const A = (ox, y, r, z = 0) => [px(ox), Y(y), px(r), z];
-const ARM = tube([A(120, 258, 24), A(146, 305, 29), A(163, 350, 32), A(173, 390, 31), A(176, 417, 25)]);
-const THUMB = [A(159, 384, 14, 0.026), A(157, 411, 12.5, 0.026)];
+const AZ = 0.01; // 腕は体の中心より少し前に下がる
+const ARM = tube([A(108, 234, 20, AZ), A(125, 258, 27, AZ), A(146, 305, 29, AZ), A(163, 350, 32, AZ), A(173, 390, 31, AZ), A(176, 417, 25, AZ)]);
+const THUMB = [A(159, 384, 14, 0.036), A(157, 411, 12.5, 0.036)];
 
-const ARM_DEPTH = 1.16; // 腕の断面はほぼ円。前後にわずかに広いだけ
+const ARM_DEPTH = 1.3; // 三面図の横向きでは、腕は幅より前後に厚い
 function arm(x, y, z) {
   let d = 1e9;
   for (let i = 0; i < ARM.length - 1; i++) d = Math.min(d, cone(x, y, z, ARM[i], ARM[i + 1], ARM_DEPTH));
@@ -107,7 +131,13 @@ export function armCenterX(y) {
 }
 
 // ---- 顔の開口部(上はなだらかなドーム、下は角の丸い四角に近い) -----------------------------------------
-export const FACE = { y: Y(146), w: px(92.5), top: px(70), bottom: px(63), nTop: 2.35, nBottom: 3.2 };
+// 正本は遠近のついた写真なので、手前にある顔は実際より大きく、画面の中心から離れて写っている。
+// 正本と同じ構図で見たときに重なるよう、顔まわりの実測値はその分だけ縮めて置く
+export const FRONT = 0.945;
+export const FX = (x) => X(x) * FRONT;
+export const FY = (y) => 0.5 + (Y(y) - 0.5) * FRONT;
+export const fpx = (v) => px(v) * FRONT;
+export const FACE = { y: FY(146), w: fpx(92.5), top: fpx(70), bottom: fpx(63), nTop: 2.35, nBottom: 3.2 };
 export function faceRadius(x, y) {
   const dy = y - FACE.y;
   const h = dy > 0 ? FACE.top : FACE.bottom, n = dy > 0 ? FACE.nTop : FACE.nBottom;
@@ -140,7 +170,7 @@ export function body(x, y, z) {
   const p = parts(x, y, z);
   let d = p.torso;
   if (z > 0 && y > 0.5) {
-    const s = openingDistance(x, y) + 0.011, front = smooth(0, 0.08, z); // 丸めで広がる分だけ開口を狭めておく
+    const s = openingDistance(x, y) + 0.006, front = smooth(0, 0.08, z); // 丸めで広がる分だけ開口を狭めておく
     d -= 0.009 * Math.exp(-(((s - 0.022) / 0.024) ** 2)) * front; // ふちのふくらみ
     d = smax(d, -Math.max(s, -(p.torso + 0.026), -z), 0.024);
   }
