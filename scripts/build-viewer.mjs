@@ -2,6 +2,7 @@
 //   node scripts/build-viewer.mjs          GLB を埋め込んだ、ダブルクリックで開ける単一HTML (dist/viewer.html)
 //   node scripts/build-viewer.mjs --site   Web公開用。GLB は別ファイルのまま読み込む (site/)
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
 
 const out = await build({ entryPoints: ['src/viewer.js'], bundle: true, minify: true, format: 'esm', target: 'es2022', write: false });
@@ -10,7 +11,8 @@ const page = (model) => fs.readFileSync('src/viewer.html', 'utf8').replace('__MO
 
 if (process.argv.includes('--site')) {
   fs.mkdirSync('site', { recursive: true });
-  fs.writeFileSync('site/index.html', page('window.MODEL_URL="jolly.glb"'));
+  const version = createHash('sha256').update(fs.readFileSync('dist/jolly.glb')).digest('hex').slice(0, 10); // モデルが変わったら、ブラウザに残った古いデータを使わせない
+  fs.writeFileSync('site/index.html', page(`window.MODEL_URL="jolly.glb?v=${version}"`));
   for (const f of ['jolly.glb', 'jolly-lite.glb', 'flag.glb']) fs.copyFileSync(`dist/${f}`, `site/${f}`);
   console.log('site/index.html');
 } else {
