@@ -42,7 +42,7 @@ export function faceSkin(origin) {
 // すべて「中心線＋太さ」の同じ格子で作るので、点目⇔への字目⇔口の開閉を連続変形できる。
 // x,y,a,b,c,d は正本画像のpx単位。c は中心線の曲がり(+で両端が上がる)、p は端の丸まり。
 const EL = 228.8, ER = 324.2, EY = 143.5, MX = 277.5;
-const eye = (x, o = {}) => ({ x, y: EY, a: 9.3, b: 9.8, c: 0, p: 2, d: 3.4, lift: 0, tilt: 0, ...o });
+const eye = (x, o = {}) => ({ x, y: EY, a: 10.1, b: 10.5, c: 0, p: 2, d: 3.4, lift: 0, tilt: 0, ...o });
 const arc = (x, c, o = {}) => eye(x, { a: 10.5, b: 1.5, c, p: 7, d: 1.6, y: EY - c * 0.5, ...o });
 const none = (o) => ({ a: 0.01, b: 0.01, c: 0, p: 2, d: 0.01, lift: -6, tilt: 0, ...o });
 const shine = (x, o = {}) => ({ x: x + 3, y: EY - 4, a: 2.3, b: 2.5, c: 0, p: 2, d: 1, lift: 2.5, tilt: 0, ...o });
