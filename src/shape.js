@@ -61,18 +61,13 @@ const TORSO = spline([
 ]);
 const LEG = spline([[0, 430], [53, 433], [57, 450], [56, 468], [49.5, 486], [47.5, 502], [46.5, 513], [42, 519], [29, 522], [0, 522]]);
 
-const torsoDepth = (y) => lerp(1.0, 0.95, smooth(0.45, 0.7, y));
-// 三面図の横向きに合わせ、腰から下は頭より少し後ろに重心がある
-const torsoZ = (y) => -0.024 * (1 - smooth(0.3, 0.62, y));
-
-// 三面図の横向きを実測した、前後の厚みの補正 [高さ, 前, 後ろ]。
-// お腹は依頼者の希望で、三面図より1割ほど前へ膨らませている
+// 設定シートの横向きを実測した、体の中心(足首の中心)から前と後ろの表面までの距離 [高さ, 前, 後ろ]
 const DEPTH = [
-  [0.08, -0.03, -0.03], [0.15, 0, -0.038], [0.22, 0.055, -0.012], [0.3, 0.108, 0.005], [0.38, 0.134, 0.017], [0.45, 0.126, 0.02], [0.52, 0.09, 0.003],
-  [0.6, 0.026, -0.007], [0.66, -0.004, -0.005], [0.75, 0, -0.003], [1, 0, -0.003],
+  [0.1, 0.108, 0.117], [0.14, 0.146, 0.157], [0.18, 0.196, 0.194], [0.22, 0.224, 0.223], [0.26, 0.244, 0.242], [0.31, 0.254, 0.251], [0.37, 0.258, 0.257], [0.43, 0.253, 0.256],
+  [0.49, 0.242, 0.249], [0.55, 0.224, 0.221], [0.61, 0.209, 0.202], [0.67, 0.204, 0.191], [0.74, 0.208, 0.190],
 ];
 // 段がつかないよう、表の値は曲線(Catmull-Rom)でつなぐ
-function depthFix(y, side) {
+function depthAt(y, side) {
   const n = DEPTH.length - 1;
   if (y <= DEPTH[0][0]) return DEPTH[0][side];
   if (y >= DEPTH[n][0]) return DEPTH[n][side];
@@ -84,35 +79,38 @@ function depthFix(y, side) {
   const t2 = t * t, t3 = t2 * t;
   return (2 * t3 - 3 * t2 + 1) * at(i - 1) + (t3 - 2 * t2 + t) * h * slope(i - 1) + (-2 * t3 + 3 * t2) * at(i) + (t3 - t2) * h * slope(i);
 }
-// 頭頂のドーム。正面(正本)と横(三面図)の輪郭を実測して合わせた、ひとつの丸い立体。
+// 高さごとの半幅。前後の厚みを、正面の幅に対する割合に直すのに使う。上の端で折れると顔に横の段が見えるので、なめらかに止める
+const HALF = (() => { const t = []; for (let k = 0; k <= 200; k++) { const y = k / 200; let w = 0; for (let i = 0; i < TORSO.length; i += 6) { const a = TORSO[i + 1], b = TORSO[i + 2]; if (a > y !== b > y) w = TORSO[i] + ((y - a) * TORSO[i + 3]) / TORSO[i + 4]; } t.push(w); } return t; })();
+const halfWidth = (y) => { const k = clamp(smin(y, 0.74, 0.16), 0.1, 0.74) * 200, i = Math.floor(k); return Math.max(0.1, lerp(HALF[i], HALF[i + 1], k - i)); };
+// 頭頂のドーム。正面(正本)と横(設定シート)の輪郭を実測して合わせた、ひとつの丸い立体。
 // 回転体の断面を高さごとに伸び縮みさせて合わせると、てっぺんに土手とへこみができるので使わない
-const CROWN = { y: 0.7, top: 0.298, x: 0.27, z: 0.263 };
-// 水平の断面の角ばり(2=楕円)。顔の側は、三面図の横と斜めの正本で目や切り抜きが後ろへ回り込んで見えるので丸くする。横は正面の輪郭になるので角ばらせておく
-const headSection = (y, z) => lerp(lerp(2.15, lerp(2.9, 2.3, smooth(0.05, 0.15, z)), smooth(0.5, 0.68, y)), 2.25, smooth(0.8, 0.98, y));
+const CROWN = { y: 0.7, top: 0.298, x: 0.27, front: 0.213, back: 0.201 };
+// 水平の断面の角ばり(2=楕円)。顔の側は、設定シートの横と斜めの正本で目や切り抜きが後ろへ回り込んで見えるので丸くする。横は正面の輪郭になるので角ばらせておく
+const headSection = (y, z) => lerp(lerp(2.15, lerp(2.9, 1.8, smooth(0.0, 0.11, z)), smooth(0.5, 0.68, y)), 2.25, smooth(0.8, 0.98, y));
 function crown(x, y, zc) {
-  const dy = Math.max(0, y - CROWN.y) / CROWN.top, ax = Math.abs(x / CROWN.x), az = Math.abs(zc / CROWN.z), n = headSection(y, zc);
+  const dy = Math.max(0, y - CROWN.y) / CROWN.top, ax = Math.abs(x / CROWN.x), ahead = smooth(-0.05, 0.05, zc), az = Math.abs(zc / lerp(CROWN.back, CROWN.front, ahead)), n = headSection(y, zc);
   // 水平の断面は頭と同じ形にして、ドームの裾で段がつかないようにする
   const rho = (ax ** n + az ** n) ** (1 / n);
-  // 縦の丸みは、左右(正本の正面)より前後(三面図の横)のほうが丸い
-  const p = lerp(2.45, 2, (az * az) / (ax * ax + az * az + 1e-9));
+  // 縦の丸みは、後ろは丸く、前はフードのひさしが張り出すように角ばらせる(設定シートの横)
+  const p = lerp(2.45, lerp(2.3, 3.1, ahead), (az * az) / (ax * ax + az * az + 1e-9));
   return ((rho ** p + dy ** p) ** (1 / p) - 1) * 0.26 - 0.06 * smooth(CROWN.y + 0.12, CROWN.y, y) - 2 * smooth(CROWN.y, CROWN.y - 0.2, y); // 首に段がつかないよう、裾でゆっくり効きを抜く
 }
 function torso(x, y, z) {
-  const zc = z - torsoZ(y);
   // 前と後ろで厚みを変える。境目(真横)は目立たないよう、なだらかにつなぐ
-  const fix = lerp(depthFix(y, 2), depthFix(y, 1), smooth(-0.05, 0.05, zc));
+  const thick = lerp(depthAt(y, 2), depthAt(y, 1), smooth(-0.05, 0.05, z)) / halfWidth(y);
   // 上から見た断面。体は円に近く、頭は横と後ろが角の丸い四角に近い
   // てっぺんに向かっては円に戻す
-  const n = headSection(y, zc), zz = zc / (torsoDepth(y) * (1 + fix / 0.26));
-  const d = profileDistance(TORSO, (Math.abs(x) ** n + Math.abs(zz) ** n) ** (1 / n), y);
-  return smax(d, crown(x, y, zc), 0.02);
+  const n = headSection(y, z), zz = Math.abs(z) / thick, r = (Math.abs(x) ** n + zz ** n) ** (1 / n);
+  // 奥行きを縮めた分だけ距離が伸びて出るので、向きに応じて元の長さへ直す
+  const d = profileDistance(TORSO, r, y) / Math.hypot(1, (zz / (r + 1e-6)) * (1 / thick - 1) * 1.2);
+  return smax(d, crown(x, y, z), 0.02);
 }
 
 const LEG_X = px(63);
 function leg(x, y, z) {
   // つま先は前へ丸くふくらませ、足裏のふちは前後で少し浮かせて丸める(歩く正本)。横幅は正面の輪郭になるので変えない
   const toe = 0.005 * (1 - smooth(0.0, 0.08, y)), front = smooth(0, 0.06, z - toe);
-  const long = 1.4 + 0.32 * front * Math.exp(-(((y - 0.05) / 0.034) ** 2));
+  const long = 1.03 + 0.2 * front * Math.exp(-(((y - 0.05) / 0.034) ** 2));
   const lift = (0.002 * smooth(0.05, 0.16, z) + 0.005 * smooth(0.06, 0.13, -z)) * (1 - smooth(0.0, 0.06, y));
   return profileDistance(LEG, Math.hypot(x - LEG_X, (z - toe) / long), y - lift);
 }
@@ -139,10 +137,10 @@ function tube(points, sub = 9) {
   return [...out, points[points.length - 1]];
 }
 const A = (ox, y, r, z = 0) => [px(ox), Y(y), px(r), z];
-const AZ = 0.01; // 腕は体の中心より少し前に下がる
-const ARM = tube([A(108, 234, 20, AZ), A(122.5, 258, 25.5, AZ), A(146, 305, 32, AZ), A(163, 350, 36.5, AZ), A(170, 390, 37, AZ), A(176.5, 411, 31, AZ), A(177, 426, 24.5, AZ)]);
+const AZ = [-0.022, -0.028, -0.036, -0.04, -0.036, -0.028, -0.024]; // 横から見た腕は、体の中心より少し後ろに下がる
+const ARM = tube([A(108, 234, 20, AZ[0]), A(122.5, 258, 25.5, AZ[1]), A(146, 305, 32, AZ[2]), A(163, 350, 36.5, AZ[3]), A(170, 390, 37, AZ[4]), A(176.5, 411, 31, AZ[5]), A(177, 426, 24.5, AZ[6])]);
 // 親指は手の内側の前寄りにつき、先が指の上にかぶさる。その下の線(CREASE)が手のくびれになる
-const THUMB = [A(159, 390, 15, 0.042), A(163, 411, 13, 0.045)];
+const THUMB = [A(159, 390, 15, 0.002), A(163, 411, 13, 0.008)];
 const CREASE = [[153, 425.5], [163, 424.5], [170, 421.5], [175, 416]].map(([ox, y]) => [px(ox), Y(y)]);
 /** 親指の下のくびれへの近さ(0..1)。ここは溝を掘り、毛を短く暗くする */
 export function thumbCrease(x, y, z) {
@@ -157,7 +155,7 @@ export function thumbCrease(x, y, z) {
   return Math.exp(-((d / px(4)) ** 2)) * smooth(-0.02, 0.02, z);
 }
 
-const ARM_DEPTH = 1.4; // 三面図の横向きでは、腕は幅より前後に厚い
+const ARM_DEPTH = 1.3; // 設定シートの横向きでは、腕は幅より前後に厚い
 function arm(x, y, z) {
   let d = 1e9;
   for (let i = 0; i < ARM.length - 1; i++) d = Math.min(d, cone(x, y, z, ARM[i], ARM[i + 1], ARM_DEPTH));

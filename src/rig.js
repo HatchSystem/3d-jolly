@@ -9,9 +9,9 @@ const J = {
   Head: ['Chest', 0, Y(240), 0],
 };
 for (const [s, m] of [['L', 1], ['R', -1]]) {
-  J[`Arm_${s}`] = ['Chest', m * px(124), Y(270), 0];
-  J[`ForeArm_${s}`] = [`Arm_${s}`, m * px(164), Y(345), 0];
-  J[`Hand_${s}`] = [`ForeArm_${s}`, m * px(175), Y(395), 0];
+  J[`Arm_${s}`] = ['Chest', m * px(124), Y(270), -0.029];
+  J[`ForeArm_${s}`] = [`Arm_${s}`, m * px(164), Y(345), -0.04];
+  J[`Hand_${s}`] = [`ForeArm_${s}`, m * px(175), Y(395), -0.034];
   J[`Leg_${s}`] = ['Hips', m * px(62), Y(452), 0];
   J[`Foot_${s}`] = [`Leg_${s}`, m * px(62), Y(503), 0];
 }
@@ -115,12 +115,13 @@ export function createClips(morphCount, blinkIndex) {
   });
 
   // 歩き: 1周期を8つの姿でなめらかにつなぐ。最初の姿は、歩く正本の写真(右足を前へ上げた瞬間)に合わせてある。左足は半周期遅れ
-  const FOOT_Z = [0.2, 0.165, 0.09, 0.03, -0.03, -0.085, -0.1, 0.03]; // 足首の前後の位置
-  const LEG_X = [-0.57, -0.45, -0.25, -0.1, 0.05, 0.25, 0.32, -0.15], TOE = [-0.36, -0.14, 0, 0, 0, 0.1, 0.36, 0.05]; // 脚の傾き、足裏の傾き(負でつま先が上がる)
+  const FOOT_Z = [0.13, 0.108, 0.06, 0.02, -0.02, -0.058, -0.07, 0.02]; // 足首の前後の位置
+  const LEG_X = [-0.46, -0.36, -0.2, -0.08, 0.04, 0.2, 0.26, -0.12], TOE = [-0.36, -0.14, 0, 0, 0, 0.1, 0.36, 0.05]; // 脚の傾き、足裏の傾き(負でつま先が上がる)
   const CLEAR = [0.02, 0, 0, 0, 0, 0, 0.012, 0.04]; // 足裏のいちばん低いところの高さ
   const loop = (keys, t) => { const n = keys.length, u = (((t % 1) + 1) % 1) * n, i = Math.floor(u), f = u - i, k = (j) => keys[(i + j + n) % n]; return 0.5 * (2 * k(0) + (k(1) - k(-1)) * f + (2 * k(-1) - 5 * k(0) + 4 * k(1) - k(2)) * f * f + (3 * k(0) - k(-1) - 3 * k(1) + k(2)) * f ** 3); };
   const bob = (t) => 0.008 * sin(t, 2, 0.05), shin = J.Leg_R[2] - J.Foot_R[2];
-  const SOLE = [[-0.07, 0], [0.08, 0], [-0.1, 0.004], [0.1, 0], [-0.12, 0.0105], [0.12, 0.003], [-0.14, 0.027], [0.14, 0.0095], [0.165, 0.027]].map(([z, y]) => [z, y - J.Foot_R[2]]); // 足裏の輪郭(足首から見た前後と高さ)
+  const SOLE = []; // 足裏の輪郭(足首から見た前後と高さ)。形の定義から直に求める
+  for (let z = -0.2; z <= 0.2; z += 0.01) for (let y = -0.01; y < 0.05; y += 0.0005) if (parts(J.Foot_L[1], y, z).leg < 0) { SOLE.push([z, y - J.Foot_R[2]]); break; }
   // 足裏が床に沈んだり浮いたりしないよう、傾けた足の最も低い点から脚の付け根の上げ下げを逆算する
   const step = (t) => {
     const a = loop(LEG_X, t), toe = loop(TOE, t);
@@ -172,19 +173,41 @@ export function createClips(morphCount, blinkIndex) {
   };
   const near = (t, m) => (1 + m * sway(t, 0.02)) / 2; // その側の手が胸の前にある割合。拍よりわずかに遅れる
   const mix = (a, b, k, m) => a.map((v, i) => (v + (b[i] - v) * k) * (i ? m : 1));
+  const CHEST_ARM = [-1.5, -0.7, -0.37], CHEST_FORE = [-0.48, -0.08, -0.54]; // 手を胸に添える角度
   const dance = clip('Dance', 1.8, {
     Hips: (t) => [0, 0, TILT * lean(t)], Spine: (t) => [0, 0.05 * sway(t), 0.2 * lean(t)], Chest: (t) => [0, -0.1 * sway(t), 0.1 * lean(t)],
     Head: (t) => [0.03 * sin(t, 4, 0.1), 0.05 * sway(t, 0.03), -0.3 * lean(t - 0.015)],
     Leg_L: (t) => plant(t, 1).leg, Leg_R: (t) => plant(t, -1).leg, Foot_L: (t) => plant(t, 1).foot, Foot_R: (t) => plant(t, -1).foot,
-    Arm_L: (t) => mix([0.2, 0, 0.95], [-1.12, -0.4, -0.22], near(t, 1), 1), Arm_R: (t) => mix([0.2, 0, 0.95], [-1.12, -0.4, -0.22], near(t, -1), -1),
-    ForeArm_L: (t) => mix([-0.1, 0, 0.3], [-0.4, 0.2, -0.47], near(t, 1), 1), ForeArm_R: (t) => mix([-0.1, 0, 0.3], [-0.4, 0.2, -0.47], near(t, -1), -1),
+    Arm_L: (t) => mix([0.2, 0, 0.95], CHEST_ARM, near(t, 1), 1), Arm_R: (t) => mix([0.2, 0, 0.95], CHEST_ARM, near(t, -1), -1),
+    ForeArm_L: (t) => mix([-0.1, 0, 0.3], CHEST_FORE, near(t, 1), 1), ForeArm_R: (t) => mix([-0.1, 0, 0.3], CHEST_FORE, near(t, -1), -1),
   }, {
     Hips: hips, Leg_L: (t) => plant(t, 1).move, Leg_R: (t) => plant(t, -1).move, Foot_L: (t) => plant(t, 1).ankle, Foot_R: (t) => plant(t, -1).ankle,
-    Arm_L: (t) => [-0.03 * near(t, 1), 0, 0.03 * near(t, 1)], Arm_R: (t) => [0.03 * near(t, -1), 0, 0.03 * near(t, -1)],
+    Arm_L: (t) => [0.03 * near(t, 1), 0, 0.03 * near(t, 1)], Arm_R: (t) => [-0.03 * near(t, -1), 0, 0.03 * near(t, -1)],
   }, {}, 30);
+
+  // 表情に合わせる身ぶり(設定シートの表情の絵)。手がほほや口元に触れ、顔や体にめり込まない角度を計算で探した値。
+  // 腕が短いので、肩を少し前へ出し、口元に手をやるときは上半身を手の側から前へひねる
+  const flip = (v, m) => v.map((a, i) => (i ? m * a : a)), shift = ([x, y, z], m) => [m * x, y, z];
+  const gesture = (name, { head, spine = 0, twist = 0, grow = 1, arm, fore, hand, slide, hands = [] }) => {
+    const rot = { Head: (t) => [head[0] + 0.012 * sin(t, 1, 0.1), head[1], head[2] + 0.012 * sin(t, 1, 0.25)], Spine: () => [spine, twist / 2, 0], Chest: () => [0, twist / 2, 0] }, pos = {}, scale = { Spine: breathe };
+    for (const m of [1, -1]) {
+      const s = m > 0 ? 'L' : 'R';
+      if (!hands.includes(s)) { rot[`Arm_${s}`] = (t) => [0, 0, m * (0.03 + 0.03 * sin(t, 1, -0.1))]; continue; }
+      rot[`Arm_${s}`] = (t) => { const a = flip(arm, m); return [a[0] + 0.012 * sin(t), a[1], a[2]]; };
+      rot[`ForeArm_${s}`] = () => flip(fore, m); rot[`Hand_${s}`] = () => flip(hand, m); pos[`Arm_${s}`] = () => shift(slide, m); scale[`Arm_${s}`] = () => [grow, grow, grow];
+    }
+    return clip(name, 4, rot, pos, scale);
+  };
+  const gestures = [
+    gesture('PoseSurprised', { head: [0, 0, 0], hands: ['L', 'R'], grow: 1.05, arm: [-1.866, 0.184, -0.427], fore: [0.595, 0.652, -1.208], hand: [-0.055, -0.008, -0.409], slide: [0.045, 0.046, 0.047] }),
+    gesture('PoseShy', { head: [0.1, 0, 0.06] }),
+    gesture('PoseThinking', { head: [0.05, -0.3, 0.2], hands: ['R'], twist: 0.36, grow: 1.09, arm: [-1.547, 0.147, -0.342], fore: [0.614, 0.674, -1.36], hand: [-0.136, -0.053, -0.252], slide: [0.046, 0.034, 0.047] }),
+    gesture('PoseSlightlySad', { head: [0.06, 0.3, 0], hands: ['L'], twist: -0.36, grow: 1.09, arm: [-1.627, 0.304, -0.315], fore: [0.806, 0.579, -1.337], hand: [-0.154, -0.277, -0.261], slide: [0.046, 0.033, 0.046] }),
+    gesture('PoseSad', { head: [0.2, 0, 0], spine: 0.04 }),
+  ];
 
   const times = [0, 2.6, 2.68, 2.76, 2.86, 4];
   const values = times.flatMap((_, i) => Array.from({ length: morphCount }, (_, m) => (m === blinkIndex && (i === 2 || i === 3) ? 1 : 0)));
   const blink = new THREE.AnimationClip('Blink', 4, [new THREE.NumberKeyframeTrack('Face_Features.morphTargetInfluences', times, values)]);
-  return [idle, wave, walk, jump, hold, dance, blink];
+  return [idle, wave, walk, jump, hold, dance, ...gestures, blink];
 }

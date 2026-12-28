@@ -6,16 +6,17 @@
 
 | ファイル | 用途 |
 | --- | --- |
-| `dist/jolly.glb` | 完全版。細かい下毛の層に、極細の上毛を24万本植えたもの（約97万三角形） |
-| `dist/jolly-lite.glb` | 軽量版。毛なし（約13.0万三角形）。ゲームやWeb、ARなど |
+| `dist/jolly.glb` | 完全版。細かい下毛の層に、極細の上毛を24万本植えたもの（約91万三角形） |
+| `dist/jolly-lite.glb` | 軽量版。毛なし（約11.5万三角形）。ゲームやWeb、ARなど |
 | `dist/flag.glb` | 小道具の旗 |
 | `dist/viewer.html` | ダブルクリックで開くビューア（完全版を内蔵）。50MBを超えるためリポジトリには含めていません。`npm install` のあと `npm run viewer` で作れます |
 
 キャラクターのGLBには、どれも同じものが入っています。
 
 - ボーン15本: `Root / Hips / Spine / Chest / Head`、左右の `Arm / ForeArm / Hand / Leg / Foot`
-- 表情モーフ（`Face_Features`）: `Happy Joy Surprised Thinking Troubled Cry Determined Sleepy Wink Blink`
+- 表情モーフ（`Face_Features`）: `Smile BigGrin Serious Surprised Shy Thinking SlightlySad Sad Cry Sleepy Wink Blink`（すべて0で基本の顔）
 - アニメーション: `Idle Wave Walk Jump HoldFlag Dance Blink`（`Dance` は約1.8秒で繰り返す「謎ダンス」。音楽は含みません）
+- 身ぶり: `PoseSurprised PoseShy PoseThinking PoseSlightlySad PoseSad`（手をほほや口元に添える、頭を傾けるなど。同じ名前の表情モーフと組み合わせて使います）
 - 毛と肌の色は頂点カラー、目・口・旗は小さな色見本のテクスチャです。顔の肌には、スエードのような細かなきめのテクスチャ（GLBに内蔵）を重ねています。本体には、テクスチャを描き足すためのUVも付いています。
 - 完全版の下毛（`Fur_Under`）だけ、毛の模様のテクスチャ（GLBに内蔵）を使います。8枚の層を、層ごとに違うアルファのしきい値で抜いて毛を表しています。
 

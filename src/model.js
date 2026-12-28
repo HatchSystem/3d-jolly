@@ -8,7 +8,7 @@ import { tone as toneAt } from './tone.js';
 
 const SOLE_DEPTH = 0.0025; // 足裏の地肌を浮かせ、短い毛が床との間に収まるようにする
 const furDepth = (y) => lerp(SOLE_DEPTH, FUR_DEPTH, smooth(0, 0.03, y));
-const FUR_DEPTH = 0.018; // 正本の輪郭は毛先なので、地肌はその分だけ内側に置く
+const FUR_DEPTH = 0.0145; // 正本の輪郭は毛先なので、地肌はその分だけ内側に置く
 const color = (hex) => new THREE.Color(hex);
 const mulberry = (a) => () => {
   a = (a + 0x6d2b79f5) | 0;
@@ -131,7 +131,7 @@ function buildBody(f, step, tint, fs = f) {
 // ---- 毛 -------------------------------------------------------------------------
 // 下毛: 地肌に薄い層を重ね、縦長の毛束の模様で抜く(面全体に、密な束と谷の濃淡を出す)
 // 上毛: 極細の三角形を1本ずつ植える。束に沿って寝る毛と、輪郭をぼかす短いうぶ毛の2役
-const FUR_ROOT = color('#bea686'), FUR_TIP = color('#e7dbc4');
+const FUR_ROOT = color('#c8aa8a'), FUR_TIP = color('#ecdcc6');
 // 陰に入った毛は、光が毛の中で何度も跳ね返るので、暗いほど赤みと黄みが残る(r,g,b の効きの差)
 const SHADE = [0.7, 1, 1.3], ARM_SHADE = 0.12;
 const multiply = (c, m, k) => { c.r *= lerp(1, m[0], k); c.g *= lerp(1, m[1], k); c.b *= lerp(1, m[2], k); return c; };
@@ -148,7 +148,7 @@ function noise(x, y, z) {
 // 毛の房のむら。毛流れに沿ってやや縦長の、不ぞろいなかたまり(-1.6..1.6 程度)
 const tuft = (x, y, z) => 0.55 * noise(x * 110, y * 60, z * 110) + 1.7 * noise(x * 210 + 7, y * 100 + 3, z * 210 + 5);
 // 毛束。いちばん近い束の種を、毛流れの方向にはゆるく測って選ぶ。毛先を種の筋へ寄せると、先のすぼまった縦長の束が重なって並ぶ
-const TUFT = 0.0095, TUFT_LONG = 2.4;
+const TUFT = 0.015, TUFT_LONG = 1.7;
 /** 束の筋までの横のずれを out に入れ、[束の乱数, 筋からの離れ具合 0..1] を返す */
 function tuftSeed(p, n, flow, out) {
   const i0 = Math.floor(p.x / TUFT), j0 = Math.floor(p.y / TUFT), k0 = Math.floor(p.z / TUFT);
@@ -160,6 +160,7 @@ function tuftSeed(p, n, flow, out) {
   }
   return [(id * 31337) % 1, Math.min(1, out.length() / (0.55 * TUFT))];
 }
+const WAVE = 0.9;
 let _near = 0; // 直前の comb() で求めた「顔の切り抜きへの近さ」(0..1)
 const _out = new THREE.Vector3();
 
@@ -190,7 +191,9 @@ function comb(p, n, flow) {
   flow.x -= 0.16 * n.x * (1 - smooth(0.36, 0.46, p.y)) * smooth(0.18, 0.24, p.y); // お腹の毛は面に沿って外へ開かず、ほぼ真下へ落ちる
   scale *= 1 - Math.max(0.65 * thumbCrease(p.x, p.y, p.z), 0.3 * armCrease(p.x, p.y, p.z)); // くぼみの毛は短くして、明るい毛先が線にならないようにする
   flow.addScaledVector(n, -flow.dot(n)).normalize();
-  return scale;
+  // 毛束がうねって重なるよう、流れをゆるく左右に振る(設定シートの毛の拡大図)。顔のきわと足裏はそろえたまま
+  const wave = WAVE * (noise(p.x * 34, p.y * 26, p.z * 34) + 0.6 * noise(p.x * 75 + 9, p.y * 60, p.z * 75)) * (1 - _near) * smooth(0.02, 0.08, p.y);
+  return flow.applyAxisAngle(n, wave), scale;
 }
 // 足とお腹の下は、光が回りこまないぶん束の谷が深く見える(0..1)
 const shadowed = (y) => 1 - smooth(0.13, 0.25, y);
@@ -260,7 +263,7 @@ function buildShells(f, step, layers, height, fs = f) {
 }
 
 // うぶ毛の割合 / 寝た毛の浮き / 束の丸み / 束の筋と谷の濃淡 / 根元の高さ(下毛の厚みに対して) / 根元の暗さ
-const FUZZ = 0.72, LIFT = 0.18, ROUND = 0.5, TONE = 0.3, ROOT = 0.75, VALLEY = 0.1;
+const FUZZ = 0.72, LIFT = 0.18, ROUND = 0.6, TONE = 0.42, ROOT = 0.75, VALLEY = 0.1;
 /** 上毛。裏から見ても法線が反転しないよう、表裏の三角形を両方持つ。lift は下毛に埋もれないための根元の高さ */
 function buildStrands({ P, N, ao, index }, count, lift) {
   const rnd = mulberry(20261225), tris = index.length / 3, cdf = new Float64Array(tris);
@@ -291,7 +294,7 @@ function buildStrands({ P, N, ao, index }, count, lift) {
     const [tl, off] = tuftSeed(p, n, flow, cc), lock = tuft(p.x, p.y, p.z) / 1.6;
     // 1画素より細い毛は、動かすと明滅する。寝た毛は太めに、1本の中の色差は小さくして抑える
     // うぶ毛は短い毛ほど多く、長い毛ほどまばらにして、輪郭をふんわり消す
-    const len = fuzz ? (0.009 + Math.min(0.02, -0.008 * Math.log(1 - rnd()))) * scale * lerp(0.82, 1, smooth(0.1, 0.22, p.y)) : 0.021 * lerp(0.75, 1.2, rnd()) * (1 + 0.15 * lock) * lerp(0.88, 1.12, tl) * scale;
+    const len = fuzz ? (0.0075 + Math.min(0.013, -0.0055 * Math.log(1 - rnd()))) * scale * lerp(0.82, 1, smooth(0.1, 0.22, p.y)) : 0.0165 * lerp(0.75, 1.2, rnd()) * (1 + 0.15 * lock) * lerp(0.88, 1.12, tl) * scale;
     if (fuzz) dir.copy(n).multiplyScalar(lerp(0.5, 1.05, rnd())).addScaledVector(flow, 0.75); else dir.copy(n).multiplyScalar(LIFT * lerp(0.5, 1.5, rnd())).addScaledVector(flow, 0.95);
     const loose = fuzz ? 0.36 : 0.16;
     dir.x += (rnd() - 0.5) * loose; dir.y += (rnd() - 0.5) * loose; dir.z += (rnd() - 0.5) * loose;
@@ -333,7 +336,7 @@ function buildStrands({ P, N, ao, index }, count, lift) {
 }
 
 const DEEP = 0.15; // いちばん下の層をどれだけ暗くするか
-const SHELLS = 8, SHELL_HEIGHT = 0.0115;
+const SHELLS = 8, SHELL_HEIGHT = 0.0095;
 const pile = (name, extra) => new THREE.MeshPhysicalMaterial({ name, vertexColors: true, roughness: 1, sheen: 0.5, sheenRoughness: 0.6, sheenColor: color('#fff0da'), ...extra });
 // 層が上がるほどしきい値を上げ、毛を先細りにする(模様は書き出し時に埋め込む)
 const shellPile = (L) => pile(`FurShell_${L + 1}`, { alphaTest: 0.06 + 0.86 * (L / (SHELLS - 1)) ** 1.15 });
@@ -356,7 +359,7 @@ export function buildCharacter({ fur = 240000, step = 0.0078 } = {}) {
     m.bind(skeleton, new THREE.Matrix4());
   };
 
-  const base = buildBody(split(0.0068, fur ? 0.003 : 0), step, color(fur ? '#c9b295' : '#e6d5b8'), fs);
+  const base = buildBody(split(0.0068, fur ? 0.003 : 0), step, color(fur ? '#ccb599' : '#e8d8c0'), fs);
   skinned('Body', base.geometry, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 1, sheen: fur ? 0 : 0.6, sheenRoughness: 0.6, sheenColor: color('#fff0d8') }));
   if (fur) {
     const shells = Array.from({ length: SHELLS }, (_, L) => shellPile(L));
