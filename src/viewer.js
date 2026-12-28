@@ -23,7 +23,7 @@ key.position.set(1.96, 1.3, 2.0).normalize().multiplyScalar(6);
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
 Object.assign(key.shadow.camera, { left: -1, right: 1, top: 1.1, bottom: -1, near: 0.5, far: 12 });
-key.shadow.radius = 5; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.012;
+key.shadow.radius = 8; key.shadow.intensity = 0.7; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.012;
 key.target.position.set(0, 0.45, 0);
 const fill = new THREE.DirectionalLight('#fff4ea', 0.05);
 fill.position.set(-2, 1.2, 1.4);

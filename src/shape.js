@@ -182,7 +182,8 @@ export function parts(x, y, z) {
 // 肩では胴と一体、脇より下では腕が離れる
 export const armFree = (y) => 1 - smooth(Y(335), Y(280), y);
 
-export function body(x, y, z) {
+/** soft: 陰影用。腕と胴を広くなじませた形(くぼみに硬い影の線が出ないよう、法線だけこちらから取る) */
+export function body(x, y, z, soft = false) {
   const p = parts(x, y, z);
   let d = p.torso;
   if (z > 0 && y > 0.5) {
@@ -194,7 +195,7 @@ export function body(x, y, z) {
   const f = armFree(y);
   // 肩は胴となじませ、脇から下は丸い腕が丸い胴に寄り添うだけにする(胴は削らない)。
   // 2つの丸みが交わる線が、そのまま腕と体のあいだのくぼみになる
-  return smin(d, p.arm, lerp(0.06, 0.007, f));
+  return smin(d, p.arm, soft ? lerp(0.07, 0.055, f) : lerp(0.06, 0.012, f));
 }
 
 export function normal(f, x, y, z, e = 0.0015) {

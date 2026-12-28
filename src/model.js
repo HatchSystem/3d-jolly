@@ -5,7 +5,7 @@ import { createBones, createClips, weights, JOINTS } from './rig.js';
 import { faceSkin, faceFeatures, EXPRESSIONS } from './face.js';
 import { FUR_TILE } from './furtexture.js';
 
-const FUR_DEPTH = 0.0175; // 正本の輪郭は毛先なので、地肌はその分だけ内側に置く
+const FUR_DEPTH = 0.019; // 正本の輪郭は毛先なので、地肌はその分だけ内側に置く
 const color = (hex) => new THREE.Color(hex);
 const mulberry = (a) => () => {
   a = (a + 0x6d2b79f5) | 0;
@@ -40,11 +40,11 @@ function uvFor(part, x, y, z) {
   return [0.5 + Math.atan2(ax - px(62), z) / T, y / 0.25, ox, 0, 0.2, 0.5];
 }
 
-function buildBody(f, step, tint) {
+function buildBody(f, step, tint, fs = f) {
   const { position: P, index } = surfaceNets(f, [-0.47, -0.03, -0.36], [0.47, 1.03, 0.36], step);
   const n0 = P.length / 3, N = new Float32Array(P.length), ao = new Float32Array(n0), skin = [];
   for (let i = 0; i < n0; i++) {
-    const p = [P[3 * i], P[3 * i + 1], P[3 * i + 2]], n = normal(f, ...p, 0.006);
+    const p = [P[3 * i], P[3 * i + 1], P[3 * i + 2]], n = normal(fs, ...p, 0.006);
     const k = rimness(...p);
     N.set(softenRim(new THREE.Vector3(...n), k).toArray(), 3 * i);
     ao[i] = lerp(occlusion(f, ...p, n), 0.8, k); skin.push(weights(...p));
@@ -88,10 +88,21 @@ function buildBody(f, step, tint) {
 // 上毛: 極細の三角形を1本ずつ植える(毛流れと、ふんわりした輪郭を出す)
 const FUR_ROOT = color('#bfa686'), FUR_TIP = color('#e9dcc4');
 const grain = (x, y, z) => Math.sin(x * 61 + 3 * Math.sin(y * 23)) * Math.sin(y * 47 + 2 * Math.sin(z * 31)) * Math.sin(z * 53 + 2 * Math.sin(x * 29));
-// 毛の房。毛流れに沿って縦長の、細かいむら
-const tuft = (x, y, z) => Math.sin(x * 230 + 2.5 * Math.sin(y * 37 + z * 11)) * Math.sin(z * 210 + 2.5 * Math.sin(y * 31 + x * 13)) + 0.6 * Math.sin(y * 90 + 3 * Math.sin(x * 70) + 3 * Math.sin(z * 60));
+// 格子点の乱数をなめらかにつないだむら(-1..1)。正弦波と違って縞にならない
+const hash = (i, j, k) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(k, 2147483647); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+function noise(x, y, z) {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), u = x - i, v = y - j, w = z - k;
+  const a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), c = w * w * (3 - 2 * w);
+  const at = (di, dj, dk) => hash(i + di, j + dj, k + dk);
+  const x0 = lerp(lerp(at(0, 0, 0), at(1, 0, 0), a), lerp(at(0, 1, 0), at(1, 1, 0), a), b), x1 = lerp(lerp(at(0, 0, 1), at(1, 0, 1), a), lerp(at(0, 1, 1), at(1, 1, 1), a), b);
+  return 2 * lerp(x0, x1, c) - 1;
+}
+// 毛の房。毛流れに沿ってやや縦長の、不ぞろいなかたまり(-1.6..1.6 程度)
+const tuft = (x, y, z) => 1.5 * noise(x * 95, y * 55, z * 95) + 0.9 * noise(x * 190 + 7, y * 100 + 3, z * 190 + 5);
+// 房ごとの毛の傾き
+const lean = (x, y, z) => noise(x * 70 + 31, y * 45 + 17, z * 70 + 11);
 // 細い毛束の濃淡。縦に長い筋になる
-const wisp = (x, y, z) => Math.sin(x * 520 + 3 * Math.sin(y * 55 + z * 23)) * Math.sin(z * 480 + 3 * Math.sin(y * 47 + x * 29));
+const wisp = (x, y, z) => noise(x * 420 + 3, y * 130 + 9, z * 420 + 1);
 const swirl = (x, y, z) => Math.sin(x * 19 + 2 * Math.sin(y * 13 + z * 7)) * Math.sin(y * 17 + 2 * Math.sin(z * 15 + x * 5));
 const _out = new THREE.Vector3();
 
@@ -121,17 +132,17 @@ function comb(p, n, flow, twist) {
 }
 const underFace = (x, y, z, r = 0.975) => z > 0 && y > 0.5 && faceRadius(x, y) < r;
 
-function buildShells(f, step, layers, height) {
+function buildShells(f, step, layers, height, fs = f) {
   const { position: P, index } = surfaceNets(f, [-0.47, -0.03, -0.36], [0.47, 1.03, 0.36], step);
   const count = P.length / 3, N = new Float32Array(P.length), F = new Float32Array(P.length), H = new Float32Array(count), tone = new Float32Array(count), edge = new Float32Array(count).fill(1), skin = [];
   const p = new THREE.Vector3(), n = new THREE.Vector3(), flow = new THREE.Vector3();
   for (let i = 0; i < count; i++) {
     p.fromArray(P, 3 * i);
-    const g = normal(f, p.x, p.y, p.z, 0.006), k = rimness(p.x, p.y, p.z);
+    const g = normal(fs, p.x, p.y, p.z, 0.006), k = rimness(p.x, p.y, p.z);
     n.fromArray(g);
     H[i] = height * comb(p, n, flow, 0.5);
     if (p.z > 0 && p.y > 0.5) edge[i] = smooth(0.985, 1.05, faceRadius(p.x, p.y)); // 顔のふちは頂点アルファで毛をなだらかに消す
-    tone[i] = lerp(0.86, 1, lerp(occlusion(f, p.x, p.y, p.z, g), 0.8, k)) * (1 + 0.05 * grain(p.x * 0.5, p.y * 0.5, p.z * 0.5) + 0.03 * tuft(p.x, p.y, p.z));
+    tone[i] = lerp(0.86, 1, lerp(occlusion(f, p.x, p.y, p.z, g), 0.8, k)) * (1 + 0.05 * grain(p.x * 0.5, p.y * 0.5, p.z * 0.5) + 0.05 * tuft(p.x, p.y, p.z));
     softenRim(n, k).toArray(N, 3 * i); flow.toArray(F, 3 * i);
     skin.push(weights(p.x, p.y, p.z));
   }
@@ -204,8 +215,9 @@ function buildStrands({ P, N, ao, index }, count, lift) {
     const shade = w[0] * ao[I[0]] + w[1] * ao[I[1]] + w[2] * ao[I[2]];
     const clump = grain(p.x, p.y, p.z), lock = tuft(p.x, p.y, p.z) / 1.6, upright = rnd() < 0.3, scale = comb(p, n, flow, 0.7 + 0.3 * clump);
     const sk = weights(p.x, p.y, p.z);
-    const len = (upright ? 0.014 : 0.025) * lerp(0.75, 1.2, rnd()) * (1 + 0.15 * clump + 0.32 * lock) * scale;
-    if (upright) dir.copy(n).multiplyScalar(0.9).addScaledVector(flow, 0.45); else dir.copy(n).multiplyScalar(0.32).addScaledVector(flow, 0.9);
+    const len = (upright ? 0.015 : 0.027) * lerp(0.75, 1.2, rnd()) * (1 + 0.15 * clump + 0.3 * lock) * scale;
+    flow.applyAxisAngle(n, 0.9 * lean(p.x, p.y, p.z)); // 房ごとに向きをばらつかせ、毛束が重なって見えるようにする
+    if (upright) dir.copy(n).multiplyScalar(0.9).addScaledVector(flow, 0.45); else dir.copy(n).multiplyScalar(0.42 + 0.14 * lock).addScaledVector(flow, 0.9);
     dir.x += (rnd() - 0.5) * 0.3; dir.y += (rnd() - 0.5) * 0.3; dir.z += (rnd() - 0.5) * 0.3;
     dir.normalize();
     p.addScaledVector(n, lift * scale * lerp(0.5, 0.9, rnd()));
@@ -218,7 +230,7 @@ function buildStrands({ P, N, ao, index }, count, lift) {
     // 法線は地肌寄りにして、面としてやわらかく陰影をつける
     nn.copy(n).addScaledVector(dir, 0.18).normalize();
     for (let k = 0; k < 3; k++) nn.toArray(nor, o + 3 * k);
-    const v0 = lerp(0.985, 1.015, rnd()) + 0.03 * clump + 0.075 * lock + 0.05 * wisp(p.x, p.y, p.z), sh = lerp(0.86, 1, shade);
+    const v0 = lerp(0.985, 1.015, rnd()) + 0.03 * clump + 0.12 * lock + 0.085 * wisp(p.x, p.y, p.z), sh = lerp(0.86, 1, shade);
     [0.8, 0.8, 1.08].forEach((t, k) => {
       c.copy(FUR_ROOT).lerp(FUR_TIP, t).multiplyScalar(v0 * sh);
       col.set([c.r, c.g * lerp(0.95, 1, shade), c.b * lerp(0.86, 1, shade), 1].map((x) => Math.round(clamp(x) * 255)), s * 12 + 4 * k);
@@ -240,7 +252,8 @@ function buildStrands({ P, N, ao, index }, count, lift) {
 const SHELLS = 10, SHELL_HEIGHT = 0.0115;
 
 export function buildCharacter({ fur = 150000, step = 0.0078 } = {}) {
-  const f = fur ? (x, y, z) => body(x, y, z) + FUR_DEPTH * smooth(0, 0.03, y) : body;
+  const f = fur ? (x, y, z) => body(x, y, z) + FUR_DEPTH * smooth(0, 0.03, y) : (x, y, z) => body(x, y, z);
+  const fs = (x, y, z) => body(x, y, z, true) + (fur ? FUR_DEPTH * smooth(0, 0.03, y) : 0);
   const group = new THREE.Group();
   group.name = 'Jolly';
   const bones = createBones();
@@ -254,13 +267,13 @@ export function buildCharacter({ fur = 150000, step = 0.0078 } = {}) {
     m.bind(skeleton, new THREE.Matrix4());
   };
 
-  const base = buildBody(f, step, color(fur ? '#c9b295' : '#e6d5b8'));
+  const base = buildBody(f, step, color(fur ? '#c9b295' : '#e6d5b8'), fs);
   skinned('Body', base.geometry, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 1, sheen: fur ? 0 : 0.6, sheenRoughness: 0.6, sheenColor: color('#fff0d8') }));
   if (fur) {
     const pile = (name, extra) => new THREE.MeshPhysicalMaterial({ name, vertexColors: true, roughness: 1, sheen: 0.12, sheenRoughness: 0.6, sheenColor: color('#fff0da'), ...extra });
     // 層が上がるほどしきい値を上げ、毛を先細りにする(模様は書き出し時に埋め込む)
     const shells = Array.from({ length: SHELLS }, (_, L) => pile(`FurShell_${L + 1}`, { alphaTest: 0.06 + 0.86 * (L / (SHELLS - 1)) ** 1.15 }));
-    const under = new THREE.SkinnedMesh(buildShells(f, 0.011, SHELLS, SHELL_HEIGHT), shells);
+    const under = new THREE.SkinnedMesh(buildShells(f, 0.011, SHELLS, SHELL_HEIGHT, fs), shells);
     under.name = 'Fur_Under';
     group.add(under);
     under.bind(skeleton, new THREE.Matrix4());
