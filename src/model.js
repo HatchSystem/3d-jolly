@@ -41,7 +41,7 @@ function uvFor(part, x, y, z) {
 }
 
 function buildBody(f, step, tint, fs = f) {
-  const { position: P, index } = surfaceNets(f, [-0.47, -0.03, -0.36], [0.47, 1.03, 0.36], step);
+  const { position: P, index } = surfaceNets(f, [-0.47, -0.03, -0.36], [0.47, 1.03, 0.45], step);
   const n0 = P.length / 3, N = new Float32Array(P.length), ao = new Float32Array(n0), skin = [];
   for (let i = 0; i < n0; i++) {
     const p = [P[3 * i], P[3 * i + 1], P[3 * i + 2]], n = normal(fs, ...p, 0.006);
@@ -133,7 +133,7 @@ function comb(p, n, flow, twist) {
 const underFace = (x, y, z, r = 0.975) => z > 0 && y > 0.5 && faceRadius(x, y) < r;
 
 function buildShells(f, step, layers, height, fs = f) {
-  const { position: P, index } = surfaceNets(f, [-0.47, -0.03, -0.36], [0.47, 1.03, 0.36], step);
+  const { position: P, index } = surfaceNets(f, [-0.47, -0.03, -0.36], [0.47, 1.03, 0.45], step);
   const count = P.length / 3, N = new Float32Array(P.length), F = new Float32Array(P.length), H = new Float32Array(count), tone = new Float32Array(count), edge = new Float32Array(count).fill(1), skin = [];
   const p = new THREE.Vector3(), n = new THREE.Vector3(), flow = new THREE.Vector3();
   for (let i = 0; i < count; i++) {
