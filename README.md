@@ -6,8 +6,8 @@
 
 | ファイル | 用途 |
 | --- | --- |
-| `dist/jolly.glb` | 完全版。細かい下毛の層に、極細の上毛を20万本植えたもの（約98万三角形） |
-| `dist/jolly-lite.glb` | 軽量版。毛なし（約12.5万三角形）。ゲームやWeb、ARなど |
+| `dist/jolly.glb` | 完全版。細かい下毛の層に、極細の上毛を26万本植えたもの（約101万三角形） |
+| `dist/jolly-lite.glb` | 軽量版。毛なし（約12.9万三角形）。ゲームやWeb、ARなど |
 | `dist/flag.glb` | 小道具の旗 |
 | `dist/viewer.html` | ダブルクリックで開くビューア（完全版を内蔵）。50MBを超えるためリポジトリには含めていません。`npm install` のあと `npm run viewer` で作れます |
 
@@ -16,8 +16,8 @@
 - ボーン15本: `Root / Hips / Spine / Chest / Head`、左右の `Arm / ForeArm / Hand / Leg / Foot`
 - 表情モーフ（`Face_Features`）: `Happy Joy Surprised Thinking Troubled Cry Determined Sleepy Wink Blink`
 - アニメーション: `Idle Wave Walk Jump HoldFlag Blink`
-- 色は頂点カラー。本体と顔の肌には、テクスチャを描き足すためのUVも付いています。
-- 完全版の下毛（`Fur_Under`）だけ、毛の模様のテクスチャ（GLBに内蔵）を使います。10枚の層を、層ごとに違うアルファのしきい値で抜いて毛を表しています。
+- 毛と肌の色は頂点カラー、目・口・旗は小さな色見本のテクスチャです。本体と顔の肌には、テクスチャを描き足すためのUVも付いています。
+- 完全版の下毛（`Fur_Under`）だけ、毛の模様のテクスチャ（GLBに内蔵）を使います。8枚の層を、層ごとに違うアルファのしきい値で抜いて毛を表しています。
 
 ## 作り直す
 
@@ -27,7 +27,9 @@ npm run build
 npm start      # http://localhost:5178
 ```
 
-形は `src/shape.js`、毛と色は `src/model.js`、表情は `src/face.js`、ボーンと動きは `src/rig.js`、旗は `src/props.js`、下毛の模様は `src/furtexture.js` で調整できます。
+形は `src/shape.js`、毛は `src/model.js`、場所ごとの色の濃淡は `src/tone.js`、表情は `src/face.js`、ボーンと動きは `src/rig.js`、旗は `src/props.js`、下毛の模様は `src/furtexture.js` で調整できます。
+
+光と、腕が体に触れるところの陰は、ビューア（`src/viewer.js`）だけの設定です。GLBには入らないので、ほかのソフトではそのソフトの光で見えます。
 
 ## 公開ページ
 
