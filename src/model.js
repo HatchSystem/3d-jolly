@@ -87,6 +87,9 @@ function buildBody(f, step, tint, fs = f) {
 // 下毛: 地肌に薄い層を重ね、細かい毛の模様で抜く(ビロードのような密度を出す)
 // 上毛: 極細の三角形を1本ずつ植える(毛流れと、ふんわりした輪郭を出す)
 const FUR_ROOT = color('#bfa686'), FUR_TIP = color('#e9dcc4');
+// 足はお腹の陰に入るので、正本では暗く暖かい色に落ちている。光では再現しきれない分を毛の色に入れておく
+const LEG_SHADE = [0.935, 0.895, 0.86];
+const legShade = (c, y) => { const k = 1 - smooth(0.14, 0.21, y); c.r *= lerp(1, LEG_SHADE[0], k); c.g *= lerp(1, LEG_SHADE[1], k); c.b *= lerp(1, LEG_SHADE[2], k); return c; };
 const grain = (x, y, z) => Math.sin(x * 61 + 3 * Math.sin(y * 23)) * Math.sin(y * 47 + 2 * Math.sin(z * 31)) * Math.sin(z * 53 + 2 * Math.sin(x * 29));
 // 格子点の乱数をなめらかにつないだむら(-1..1)。正弦波と違って縞にならない
 const hash = (i, j, k) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(k, 2147483647); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -98,7 +101,7 @@ function noise(x, y, z) {
   return 2 * lerp(x0, x1, c) - 1;
 }
 // 毛の房。毛流れに沿ってやや縦長の、不ぞろいなかたまり(-1.6..1.6 程度)
-const tuft = (x, y, z) => 1.2 * noise(x * 110, y * 60, z * 110) + 1.2 * noise(x * 200 + 7, y * 100 + 3, z * 200 + 5);
+const tuft = (x, y, z) => 1.0 * noise(x * 110, y * 60, z * 110) + 1.35 * noise(x * 200 + 7, y * 100 + 3, z * 200 + 5);
 // 房ごとの毛の傾き
 const lean = (x, y, z) => noise(x * 70 + 31, y * 45 + 17, z * 70 + 11);
 // 細い毛束の濃淡。縦に長い筋になる
@@ -170,7 +173,7 @@ function buildShells(f, step, layers, height, fs = f) {
       nor.set(N.subarray(3 * v, 3 * v + 3), 3 * o);
       const [x, y, z] = [P[3 * v], P[3 * v + 1], P[3 * v + 2]];
       uv.set(axis === 0 ? [z / FUR_TILE, y / FUR_TILE] : axis === 1 ? [x / FUR_TILE, z / FUR_TILE] : [x / FUR_TILE, y / FUR_TILE], 2 * o);
-      c.copy(FUR_ROOT).lerp(FUR_TIP, 0.55 + 0.45 * t).multiplyScalar(tone[v]); // 層ごとの色差は小さくして、遠目のちらつきを抑える
+      legShade(c.copy(FUR_ROOT).lerp(FUR_TIP, 0.55 + 0.45 * t).multiplyScalar(tone[v]), P[3 * v + 1]); // 層ごとの色差は小さくして、遠目のちらつきを抑える
       col.set([c.r, c.g, c.b, edge[v]].map((x) => Math.round(clamp(x) * 255)), 4 * o);
       jo.set(skin[v].joints, 4 * o); we.set(skin[v].weights, 4 * o);
     });
@@ -230,9 +233,9 @@ function buildStrands({ P, N, ao, index }, count, lift) {
     // 法線は地肌寄りにして、面としてやわらかく陰影をつける
     nn.copy(n).addScaledVector(dir, 0.18).normalize();
     for (let k = 0; k < 3; k++) nn.toArray(nor, o + 3 * k);
-    const v0 = lerp(0.985, 1.015, rnd()) + 0.012 * clump + 0.13 * lock + 0.1 * wisp(p.x, p.y, p.z), sh = lerp(0.86, 1, shade);
+    const v0 = lerp(0.985, 1.015, rnd()) + 0.012 * clump + 0.15 * lock + 0.12 * wisp(p.x, p.y, p.z), sh = lerp(0.86, 1, shade);
     [0.8, 0.8, 1.08].forEach((t, k) => {
-      c.copy(FUR_ROOT).lerp(FUR_TIP, t).multiplyScalar(v0 * sh);
+      legShade(c.copy(FUR_ROOT).lerp(FUR_TIP, t).multiplyScalar(v0 * sh), p.y);
       col.set([c.r, c.g * lerp(0.95, 1, shade), c.b * lerp(0.86, 1, shade), 1].map((x) => Math.round(clamp(x) * 255)), s * 12 + 4 * k);
     });
     for (let k = 0; k < 3; k++) { jo.set(sk.joints, s * 12 + 4 * k); we.set(sk.weights, s * 12 + 4 * k); }

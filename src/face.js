@@ -11,6 +11,7 @@ export function faceSkin(origin) {
     pos.push(x - origin.x, y - origin.y, faceZ(x, y) - origin.z);
     uv.push(0.5 + x / (2.3 * FACE.w), 0.5 + (y - FACE.y) / (2.3 * FACE.w));
     c.copy(skin).lerp(rim, 0.25 * smooth(0.55, 0.95, faceRadius(x, y)) + 0.4 * smooth(0.9, 1.03, faceRadius(x, y)));
+    c.multiplyScalar(lerp(1, 0.9, smooth(FACE.y - 0.25 * FACE.bottom, FACE.y - FACE.bottom, y))); // 正本は、あごに向かって少し暗くなる
     const b = [[222.5, 167], [330.5, 165.5]].reduce((m, [bx, by]) => Math.max(m, Math.exp(-(((x - FX(bx)) / fpx(19)) ** 2) - ((y - FY(by)) / fpx(15)) ** 2)), 0);
     c.lerp(blush, 0.7 * b);
     col.push(c.r, c.g, c.b);
