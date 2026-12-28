@@ -51,7 +51,7 @@ export function weights(x, y, z) {
 
   const hand = 1 - smooth(Y(412), Y(382), y), fore = 1 - smooth(Y(370), Y(320), y);
   add(`Hand_${side}`, arm * hand); add(`ForeArm_${side}`, arm * fore * (1 - hand)); add(`Arm_${side}`, arm * (1 - fore) * (1 - hand));
-  const foot = 1 - smooth(Y(512), Y(490), y);
+  const foot = 1 - smooth(Y(506), Y(486), y); // かかとまでは足の骨だけで動かし、歩くときに床へ沈まないようにする
   add(`Foot_${side}`, leg * foot); add(`Leg_${side}`, leg * (1 - foot));
 
   const top = Object.entries(w).sort((a, b) => b[1] - a[1]).slice(0, 4);
@@ -120,7 +120,7 @@ export function createClips(morphCount, blinkIndex) {
   const CLEAR = [0.02, 0, 0, 0, 0, 0, 0.012, 0.04]; // 足裏のいちばん低いところの高さ
   const loop = (keys, t) => { const n = keys.length, u = (((t % 1) + 1) % 1) * n, i = Math.floor(u), f = u - i, k = (j) => keys[(i + j + n) % n]; return 0.5 * (2 * k(0) + (k(1) - k(-1)) * f + (2 * k(-1) - 5 * k(0) + 4 * k(1) - k(2)) * f * f + (3 * k(0) - k(-1) - 3 * k(1) + k(2)) * f ** 3); };
   const bob = (t) => 0.008 * sin(t, 2, 0.05), shin = J.Leg_R[2] - J.Foot_R[2];
-  const SOLE = [[-0.078, 0], [0.088, 0], [-0.115, 0.006], [0.125, 0.006], [-0.128, 0.018], [0.138, 0.018]].map(([z, y]) => [z, y - J.Foot_R[2]]); // 足裏の輪郭(足首から見た前後と高さ)
+  const SOLE = [[-0.07, 0], [0.08, 0], [-0.1, 0.004], [0.1, 0], [-0.12, 0.0105], [0.12, 0.003], [-0.14, 0.027], [0.14, 0.0095], [0.165, 0.027]].map(([z, y]) => [z, y - J.Foot_R[2]]); // 足裏の輪郭(足首から見た前後と高さ)
   // 足裏が床に沈んだり浮いたりしないよう、傾けた足の最も低い点から脚の付け根の上げ下げを逆算する
   const step = (t) => {
     const a = loop(LEG_X, t), toe = loop(TOE, t);

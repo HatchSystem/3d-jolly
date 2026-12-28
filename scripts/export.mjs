@@ -63,6 +63,7 @@ function materialColors(scene) {
       uv.push(id.get(hex));
       for (let q = 0; q < 3; q++) max[q] = Math.max(max[q], color.getComponent(i, q));
     }
+    max.forEach((m, q) => (max[q] = Math.min(1, m))); // glTF の材質の色は 1 まで
     if (id.size <= 8) {
       g.deleteAttribute('color');
       g.setAttribute('uv', new THREE.Float32BufferAttribute(uv.flatMap((k) => [(k + 0.5) / 8, 0.5]), 2));
@@ -70,7 +71,7 @@ function materialColors(scene) {
       [...id.keys()].forEach((hex, k) => data.set([hex >> 16, (hex >> 8) & 255, hex & 255], 3 * k));
       palettes.push([material.name, { width: 8, height: 1, data }, [9728, 9728]]);
     } else {
-      for (let i = 0; i < color.count; i++) for (let q = 0; q < 3; q++) color.setComponent(i, q, color.getComponent(i, q) / max[q]);
+      for (let i = 0; i < color.count; i++) for (let q = 0; q < 3; q++) color.setComponent(i, q, Math.min(1, color.getComponent(i, q) / max[q]));
       for (const m of [material].flat()) m.color.multiply(c.setRGB(...max));
     }
   });

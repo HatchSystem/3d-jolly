@@ -110,8 +110,11 @@ function torso(x, y, z) {
 
 const LEG_X = px(63);
 function leg(x, y, z) {
-  const toe = 0.005 * (1 - smooth(0.0, 0.08, y));
-  return profileDistance(LEG, Math.hypot(x - LEG_X, (z - toe) / 1.4), y);
+  // つま先は前へ丸くふくらませ、足裏のふちは前後で少し浮かせて丸める(歩く正本)。横幅は正面の輪郭になるので変えない
+  const toe = 0.005 * (1 - smooth(0.0, 0.08, y)), front = smooth(0, 0.06, z - toe);
+  const long = 1.4 + 0.32 * front * Math.exp(-(((y - 0.05) / 0.034) ** 2));
+  const lift = (0.002 * smooth(0.05, 0.16, z) + 0.005 * smooth(0.06, 0.13, -z)) * (1 - smooth(0.0, 0.06, y));
+  return profileDistance(LEG, Math.hypot(x - LEG_X, (z - toe) / long), y - lift);
 }
 
 // 先細りカプセル。zs は奥行き方向の扁平率

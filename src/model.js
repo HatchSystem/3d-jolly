@@ -6,6 +6,8 @@ import { faceSkin, faceFeatures, EXPRESSIONS } from './face.js';
 import { FUR_TILE } from './furtexture.js';
 import { tone as toneAt } from './tone.js';
 
+const SOLE_DEPTH = 0.0025; // 足裏の地肌を浮かせ、短い毛が床との間に収まるようにする
+const furDepth = (y) => lerp(SOLE_DEPTH, FUR_DEPTH, smooth(0, 0.03, y));
 const FUR_DEPTH = 0.018; // 正本の輪郭は毛先なので、地肌はその分だけ内側に置く
 const color = (hex) => new THREE.Color(hex);
 const mulberry = (a) => () => {
@@ -67,6 +69,8 @@ function openness() {
 
 /** 顔のふちへの近さ(0..1)。光と反対を向く内側が灰色に沈まないよう、法線を正面へ寄せ、陰は正本と同じ暖かい色で少しだけつける */
 const rimness = (x, y, z) => (z > 0 && y > 0.5 ? Math.exp(-((Math.max(0, openingDistance(x, y)) / 0.016) ** 2)) : 0), RIM_AO = [0.916, 0.895, 0.86];
+/** 足裏(0..1)。床に触れる面は、短くなめらかな起毛で少し濃い金茶(歩く正本) */
+const soleness = (n, y) => smooth(0.45, 0.85, -n.y) * (1 - smooth(0.03, 0.05, y)), SOLE_SHADE = [1.03, 0.97, 0.86];
 const HEM_SHADE = [1.03, 0.95, 0.86]; // 切り抜きのきわの毛は、肌の照り返しで金茶に寄る
 function softenRim(n, k) {
   n.lerp(new THREE.Vector3(0, 0.25, 1), 0.88 * k).normalize();
@@ -174,7 +178,7 @@ function comb(p, n, flow) {
     flow.lerp(_out, 1 - steep / 0.6);
   }
   let scale = lerp(0.55, 1, smooth(0.0, 0.07, p.y)); // 足もとは短く
-  if (n.y < -0.5 && p.y < 0.03) scale *= 0.6; // 足裏は床に沈まないよう短く
+  scale *= 1 - 0.65 * soleness(n, p.y); // 足裏は床に沈まないよう短く
   _near = 0;
   if (p.z > 0 && p.y > 0.5) { // 顔のまわりは外向きに、短く
     const near = Math.exp(-Math.max(0, openingDistance(p.x, p.y)) / 0.022);
@@ -194,7 +198,7 @@ const underFace = (x, y, z, r = 1) => z > 0 && y > 0.5 && faceRadius(x, y) < r;
 
 function buildShells(f, step, layers, height, fs = f) {
   const { position: P, index } = surfaceNets(f, [-0.47, -0.03, -0.36], [0.47, 1.03, 0.45], step);
-  const count = P.length / 3, N = new Float32Array(P.length), F = new Float32Array(P.length), H = new Float32Array(count), tone = new Float32Array(count), ao = new Float32Array(P.length), edge = new Float32Array(count).fill(1), onArm = new Uint8Array(count), valley = new Float32Array(count), skin = [];
+  const count = P.length / 3, N = new Float32Array(P.length), F = new Float32Array(P.length), H = new Float32Array(count), tone = new Float32Array(count), ao = new Float32Array(P.length), edge = new Float32Array(count).fill(1), onArm = new Uint8Array(count), valley = new Float32Array(count), sole = new Float32Array(count), skin = [];
   const p = new THREE.Vector3(), n = new THREE.Vector3(), flow = new THREE.Vector3();
   for (let i = 0; i < count; i++) {
     p.fromArray(P, 3 * i);
@@ -203,7 +207,8 @@ function buildShells(f, step, layers, height, fs = f) {
     const up = smooth(0.15, 0.8, n.y);
     H[i] = height * comb(p, n, flow) * (1 - 0.65 * _near) * (1 - 0.35 * up);
     if (p.z > 0 && p.y > 0.5) edge[i] = smooth(1, 1.09, faceRadius(p.x, p.y)); // 顔のふちは頂点アルファで毛をなだらかに消す。下毛は面が粗く、ふちまで残すと斜めから段が見える
-    valley[i] = DEEP * (1 + 0.4 * shadowed(p.y)) * (1 - 0.85 * up); // 層が低いほど暗くして、束と束のあいだを谷に見せる
+    sole[i] = soleness(n, p.y);
+    valley[i] = DEEP * (1 + 0.4 * shadowed(p.y)) * (1 - 0.85 * up) * (1 - 0.7 * soleness(n, p.y)); // 層が低いほど暗くして、束と束のあいだを谷に見せる
     ao.set(occlusion(p.x, p.y, p.z, g).map((s, q) => lerp(s, RIM_AO[q], k)), 3 * i);
     tone[i] = (1 + 0.025 * grain(p.x * 0.5, p.y * 0.5, p.z * 0.5) + 0.065 * (1 - 0.7 * up) * tuft(p.x, p.y, p.z)) * (1 + 0.05 * shadowed(p.y));
     softenRim(n, k).toArray(N, 3 * i); flow.toArray(F, 3 * i);
@@ -237,6 +242,7 @@ function buildShells(f, step, layers, height, fs = f) {
       uv.set(axis === 0 ? [z / FUR_TILE, y / FUR_TILE] : axis === 1 ? [x / FUR_TILE, z / FUR_TILE] : [x / FUR_TILE, y / FUR_TILE], 2 * o);
       c.copy(FUR_ROOT).lerp(FUR_TIP, lerp(0.45, 0.97, t)).multiplyScalar(tone[v] * lerp(1 - valley[v], 1, t)); // 層ごとの色差は小さくして、遠目のちらつきを抑える
       multiply(c, HEM_SHADE, rimness(x, y, z) ** 2);
+      multiply(c, SOLE_SHADE, sole[v]);
       col.set([c.r * ao[3 * v], c.g * ao[3 * v + 1], c.b * ao[3 * v + 2], edge[v]].map((x) => Math.round(clamp(x) * 255)), 4 * o);
       jo.set(skin[v].joints, 4 * o); we.set(skin[v].weights, 4 * o);
     });
@@ -294,7 +300,8 @@ function buildStrands({ P, N, ao, index }, count, lift) {
     r.copy(p).addScaledVector(dir, len);
     if (!fuzz) r.addScaledVector(cc, 0.8 * calm); // 毛先を束の筋へ寄せる
     side.crossVectors(dir, n).normalize().applyAxisAngle(dir, (rnd() - 0.5) * 1.8).multiplyScalar((fuzz ? 0.00045 : 0.0014) * lerp(0.7, 1.3, rnd()));
-    r.y = Math.max(r.y, 0.0012); p.y = Math.max(p.y, 0.0008);
+    const floor = 0.0006 + 0.0002 * (s % 8); // 床で寝た毛どうしが同じ高さに重ならないようにする
+    r.y = Math.max(r.y, floor); p.y = Math.max(p.y, floor);
 
     const o = s * 9;
     p.clone().add(side).toArray(pos, o); p.clone().sub(side).toArray(pos, o + 3); r.toArray(pos, o + 6);
@@ -303,11 +310,12 @@ function buildStrands({ P, N, ao, index }, count, lift) {
     nn.copy(n).addScaledVector(dir, fuzz ? 0.08 : 0.18).addScaledVector(cc, fuzz ? 0 : (-ROUND / TUFT) * calm * (1 - 0.7 * up)).normalize(); // 束に小さな丸みをつけ、光で束が見えるようにする
     for (let k = 0; k < 3; k++) nn.toArray(nor, o + 3 * k);
     // 束の筋は明るく、束と束のあいだは暗く。上を向いた面は光で飛ぶので濃淡を弱める
-    const depth = fuzz ? 0 : lerp(1, 0.25, up) * (1 + 0.45 * shadowed(p.y));
+    const sole = soleness(n, p.y), depth = fuzz ? 0 : lerp(1, 0.25, up) * (1 + 0.45 * shadowed(p.y)) * (1 - 0.7 * sole);
     const v0 = lerp(0.985, 1.015, rnd()) + 0.05 * shadowed(p.y) + depth * (TONE * (0.45 - off) + 0.16 * (tl - 0.5) + 0.11 * lock);
     [0, 0, 1].forEach((t, k) => {
       c.copy(FUR_ROOT).lerp(FUR_TIP, fuzz ? 0.9 : lerp(0.8, 1, t)).multiplyScalar(v0 * (t ? 1 : 1 - VALLEY * depth));
       multiply(c, HEM_SHADE, rimness(p.x, p.y, p.z) ** 2);
+      multiply(c, SOLE_SHADE, sole);
       col.set([c.r * shade[0], c.g * shade[1], c.b * shade[2], 1].map((x) => Math.round(clamp(x) * 255)), s * 12 + 4 * k);
     });
     for (let k = 0; k < 3; k++) { jo.set(sk.joints, s * 12 + 4 * k); we.set(sk.weights, s * 12 + 4 * k); }
@@ -332,9 +340,9 @@ const shellPile = (L) => pile(`FurShell_${L + 1}`, { alphaTest: 0.06 + 0.86 * (L
 
 export function buildCharacter({ fur = 240000, step = 0.0078 } = {}) {
   // 脇の下では毛が押しつぶされるので、地肌を引っこめずに腕と胴を密着させる
-  const f = fur ? (x, y, z) => body(x, y, z) + FUR_DEPTH * smooth(0, 0.03, y) * (1 - 0.85 * smooth(0.215, 0.27, y) * armCrease(x, y, z)) * (1 - 0.66 * hem(x, y, z)) : (x, y, z) => body(x, y, z);
+  const f = fur ? (x, y, z) => body(x, y, z) + furDepth(y) * (1 - 0.85 * smooth(0.215, 0.27, y) * armCrease(x, y, z)) * (1 - 0.66 * hem(x, y, z)) : (x, y, z) => body(x, y, z);
   const split = (half, sink = 0) => (x, y, z) => Math.max(f(x, y, z) + sink * hem(x, y, z), armSlit(x, y, z, half));
-  const fs = (x, y, z) => body(x, y, z, true) + (fur ? FUR_DEPTH * smooth(0, 0.03, y) * (1 - 0.66 * hem(x, y, z)) : 0);
+  const fs = (x, y, z) => body(x, y, z, true) + (fur ? furDepth(y) * (1 - 0.66 * hem(x, y, z)) : 0);
   const group = new THREE.Group();
   group.name = 'Jolly';
   const bones = createBones();
