@@ -98,11 +98,11 @@ function noise(x, y, z) {
   return 2 * lerp(x0, x1, c) - 1;
 }
 // 毛の房。毛流れに沿ってやや縦長の、不ぞろいなかたまり(-1.6..1.6 程度)
-const tuft = (x, y, z) => 1.5 * noise(x * 95, y * 55, z * 95) + 0.9 * noise(x * 190 + 7, y * 100 + 3, z * 190 + 5);
+const tuft = (x, y, z) => 1.2 * noise(x * 110, y * 60, z * 110) + 1.2 * noise(x * 200 + 7, y * 100 + 3, z * 200 + 5);
 // 房ごとの毛の傾き
 const lean = (x, y, z) => noise(x * 70 + 31, y * 45 + 17, z * 70 + 11);
 // 細い毛束の濃淡。縦に長い筋になる
-const wisp = (x, y, z) => noise(x * 420 + 3, y * 130 + 9, z * 420 + 1);
+const wisp = (x, y, z) => noise(x * 280 + 3, y * 110 + 9, z * 280 + 1);
 const swirl = (x, y, z) => Math.sin(x * 19 + 2 * Math.sin(y * 13 + z * 7)) * Math.sin(y * 17 + 2 * Math.sin(z * 15 + x * 5));
 const _out = new THREE.Vector3();
 
@@ -142,7 +142,7 @@ function buildShells(f, step, layers, height, fs = f) {
     n.fromArray(g);
     H[i] = height * comb(p, n, flow, 0.5);
     if (p.z > 0 && p.y > 0.5) edge[i] = smooth(0.985, 1.05, faceRadius(p.x, p.y)); // 顔のふちは頂点アルファで毛をなだらかに消す
-    tone[i] = lerp(0.86, 1, lerp(occlusion(f, p.x, p.y, p.z, g), 0.8, k)) * (1 + 0.05 * grain(p.x * 0.5, p.y * 0.5, p.z * 0.5) + 0.05 * tuft(p.x, p.y, p.z));
+    tone[i] = lerp(0.86, 1, lerp(occlusion(f, p.x, p.y, p.z, g), 0.8, k)) * (1 + 0.025 * grain(p.x * 0.5, p.y * 0.5, p.z * 0.5) + 0.05 * tuft(p.x, p.y, p.z));
     softenRim(n, k).toArray(N, 3 * i); flow.toArray(F, 3 * i);
     skin.push(weights(p.x, p.y, p.z));
   }
@@ -230,7 +230,7 @@ function buildStrands({ P, N, ao, index }, count, lift) {
     // 法線は地肌寄りにして、面としてやわらかく陰影をつける
     nn.copy(n).addScaledVector(dir, 0.18).normalize();
     for (let k = 0; k < 3; k++) nn.toArray(nor, o + 3 * k);
-    const v0 = lerp(0.985, 1.015, rnd()) + 0.03 * clump + 0.12 * lock + 0.085 * wisp(p.x, p.y, p.z), sh = lerp(0.86, 1, shade);
+    const v0 = lerp(0.985, 1.015, rnd()) + 0.012 * clump + 0.13 * lock + 0.1 * wisp(p.x, p.y, p.z), sh = lerp(0.86, 1, shade);
     [0.8, 0.8, 1.08].forEach((t, k) => {
       c.copy(FUR_ROOT).lerp(FUR_TIP, t).multiplyScalar(v0 * sh);
       col.set([c.r, c.g * lerp(0.95, 1, shade), c.b * lerp(0.86, 1, shade), 1].map((x) => Math.round(clamp(x) * 255)), s * 12 + 4 * k);
