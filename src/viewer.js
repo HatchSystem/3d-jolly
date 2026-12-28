@@ -162,7 +162,7 @@ $('#loading').remove();
 
 const mixer = new THREE.AnimationMixer(model);
 const FACES = { 基本: null, 喜ぶ: 'Happy', とても喜ぶ: 'Joy', 驚く: 'Surprised', 考える: 'Thinking', 困る: 'Troubled', 泣く: 'Cry', がんばる: 'Determined', 眠い: 'Sleepy', ウインク: 'Wink' };
-const MOVES = { 静止: null, 待機: 'Idle', あいさつ: 'Wave', 歩く: 'Walk', ジャンプ: 'Jump', 旗を持つ: 'HoldFlag' };
+const MOVES = { 静止: null, 待機: 'Idle', あいさつ: 'Wave', 歩く: 'Walk', ジャンプ: 'Jump', 旗を持つ: 'HoldFlag', 謎ダンス: 'Dance' };
 let action, expression = null;
 function move(name) {
   const clip = gltf.animations.find((c) => c.name === MOVES[name]);

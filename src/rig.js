@@ -153,8 +153,34 @@ export function createClips(morphCount, blinkIndex) {
     Head: (t) => [-0.08 * lift(t), 0, 0],
   }, { Root: (t) => [0, hop(t), 0] }, { Root: squash });
 
+  // 謎ダンス(529摇): 足を床につけたまま、腰を左右の真横へ突き出す。1.8秒で2往復。腰を出した側の手は胸の前、反対の腕は外へ振る
+  const sway = (t, late = 0) => Math.tanh(1.8 * sin(t, 2, -late)) / Math.tanh(1.8); // -1(右) ～ 1(左)。端で一瞬止まる
+  const HIP = 0.085, TILT = 0.13, STANCE = 0.034, LEAN = 0.55, SLIDE = 0.3; // 腰の横移動、腰の傾き、足を開く幅、脚の傾きと位置のずらし方
+  const hips = (t) => { const s = sway(t); return [HIP * s, -0.012 * s * s, 0]; };
+  // 足首を床の同じ場所に残す。脚だけを深く傾けると付け根の皮がとがるので、傾きは控えめにし、残りは脚と足首の位置をずらしてまかなう
+  const plant = (t, m) => {
+    const [hx, hy] = hips(t), r = TILT * sway(t), [, lx, ly] = J.Leg_L, [, , fy] = J.Foot_L, base = J.Hips[2];
+    const local = (x, y, a) => [x * Math.cos(a) + y * Math.sin(a), y * Math.cos(a) - x * Math.sin(a)];
+    const jx = hx + m * lx * Math.cos(r) - (ly - base) * Math.sin(r), jy = base + hy + m * lx * Math.sin(r) + (ly - base) * Math.cos(r), gap = m * (lx + STANCE) - jx;
+    const a = LEAN * Math.atan2(gap, jy - fy), x = jx + SLIDE * gap, y = jy + 0.7 * (ly - jy); // a: 脚の傾き、(x, y): 脚の付け根
+    const top = local(x - hx, y - base - hy, r), end = local(m * (lx + STANCE) - x, fy - y, a);
+    return { leg: [0, 0, a - r], foot: [0, 0, -a], move: [top[0] - m * lx, top[1] - (ly - base), 0], ankle: [end[0], end[1] + shin, 0] };
+  };
+  const near = (t, m) => (1 + m * sway(t, 0.02)) / 2; // その側の手が胸の前にある割合。腰よりわずかに遅れる
+  const mix = (a, b, k, m) => a.map((v, i) => (v + (b[i] - v) * k) * (i ? m : 1));
+  const dance = clip('Dance', 1.8, {
+    Hips: (t) => [0, 0, TILT * sway(t)], Spine: (t) => [0, 0.05 * sway(t), 0.2 * sway(t)], Chest: (t) => [0, -0.1 * sway(t), 0.1 * sway(t)],
+    Head: (t) => [0.03 * sin(t, 4, 0.1), 0.05 * sway(t, 0.03), -0.3 * sway(t, 0.03)],
+    Leg_L: (t) => plant(t, 1).leg, Leg_R: (t) => plant(t, -1).leg, Foot_L: (t) => plant(t, 1).foot, Foot_R: (t) => plant(t, -1).foot,
+    Arm_L: (t) => mix([0.2, 0, 0.95], [-1.12, -0.4, -0.22], near(t, 1), 1), Arm_R: (t) => mix([0.2, 0, 0.95], [-1.12, -0.4, -0.22], near(t, -1), -1),
+    ForeArm_L: (t) => mix([-0.1, 0, 0.3], [-0.4, 0.2, -0.47], near(t, 1), 1), ForeArm_R: (t) => mix([-0.1, 0, 0.3], [-0.4, 0.2, -0.47], near(t, -1), -1),
+  }, {
+    Hips: hips, Leg_L: (t) => plant(t, 1).move, Leg_R: (t) => plant(t, -1).move, Foot_L: (t) => plant(t, 1).ankle, Foot_R: (t) => plant(t, -1).ankle,
+    Arm_L: (t) => [-0.03 * near(t, 1), 0, 0.03 * near(t, 1)], Arm_R: (t) => [0.03 * near(t, -1), 0, 0.03 * near(t, -1)],
+  }, {}, 30);
+
   const times = [0, 2.6, 2.68, 2.76, 2.86, 4];
   const values = times.flatMap((_, i) => Array.from({ length: morphCount }, (_, m) => (m === blinkIndex && (i === 2 || i === 3) ? 1 : 0)));
   const blink = new THREE.AnimationClip('Blink', 4, [new THREE.NumberKeyframeTrack('Face_Features.morphTargetInfluences', times, values)]);
-  return [idle, wave, walk, jump, hold, blink];
+  return [idle, wave, walk, jump, hold, dance, blink];
 }
