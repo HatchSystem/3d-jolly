@@ -64,7 +64,7 @@ export function weights(x, y, z) {
 }
 
 // 旗を持つ腕のポーズ(オイラー角)。旗の取り付け位置もここから求める
-export const FLAG_POSE = { Arm_L: [-1.0, 0, 0.1], ForeArm_L: [-0.7, 0, -0.25], Hand_L: [-0.2, 0, 0] };
+export const FLAG_POSE = { Arm_L: [-1.0, 0, -0.04], ForeArm_L: [-0.7, 0, -0.42], Hand_L: [-0.2, 0, 0] };
 
 /** 旗をまっすぐ立てて握るための、Hand_L ボーン基準の行列 */
 export function flagMatrix() {
@@ -73,7 +73,7 @@ export function flagMatrix() {
   bones[0].updateMatrixWorld(true);
   const hand = bones[ID.Hand_L].matrixWorld;
   const grip = new THREE.Vector3(0.004, -0.034, 0.012).applyMatrix4(hand);
-  const world = new THREE.Matrix4().compose(grip, new THREE.Quaternion().setFromEuler(new THREE.Euler(0.1, -0.2, 0.13)), new THREE.Vector3(1, 1, 1));
+  const world = new THREE.Matrix4().compose(grip, new THREE.Quaternion().setFromEuler(new THREE.Euler(0.1, -0.2, -0.19)), new THREE.Vector3(1, 1, 1));
   return hand.clone().invert().multiply(world);
 }
 
@@ -114,9 +114,9 @@ export function createClips(morphCount, blinkIndex) {
   // 振り出す脚は持ち上げ、つま先を少し上げる
   const liftL = (t) => up(0, sin(t, 1, 0.23)), liftR = (t) => up(0, sin(t, 1, -0.27));
   const walk = clip('Walk', 1, {
-    Leg_L: (t) => [-0.4 * sin(t), 0, 0], Leg_R: (t) => [0.4 * sin(t), 0, 0],
+    Leg_L: (t) => [-0.48 * sin(t), 0, 0], Leg_R: (t) => [0.48 * sin(t), 0, 0],
     // 足裏が床に沈まないよう、脚の振りを足首で打ち消す
-    Foot_L: (t) => [0.38 * sin(t) - 0.3 * liftL(t), 0, 0], Foot_R: (t) => [-0.38 * sin(t) - 0.3 * liftR(t), 0, 0],
+    Foot_L: (t) => [0.46 * sin(t) - 0.5 * liftL(t), 0, 0], Foot_R: (t) => [-0.46 * sin(t) - 0.5 * liftR(t), 0, 0],
     Arm_L: (t) => [0.4 * sin(t), 0, 0.12], Arm_R: (t) => [-0.4 * sin(t), 0, -0.12],
     Hips: (t) => [0.015, 0.06 * sin(t), 0.03 * sin(t, 1, 0.25)],
     Head: (t) => [0, -0.05 * sin(t), -0.03 * sin(t, 1, 0.25)],

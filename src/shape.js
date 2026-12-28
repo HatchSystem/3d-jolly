@@ -128,14 +128,28 @@ function tube(points, sub = 9) {
 }
 const A = (ox, y, r, z = 0) => [px(ox), Y(y), px(r), z];
 const AZ = 0.01; // 腕は体の中心より少し前に下がる
-const ARM = tube([A(108, 234, 20, AZ), A(122.5, 258, 25.5, AZ), A(146, 305, 32, AZ), A(163, 350, 36.5, AZ), A(171, 392, 36, AZ), A(175.5, 412, 32.5, AZ), A(176.5, 427, 25.5, AZ)]);
-const THUMB = [A(158, 392, 14, 0.036), A(157, 418, 12.5, 0.036)];
+const ARM = tube([A(108, 234, 20, AZ), A(122.5, 258, 25.5, AZ), A(146, 305, 32, AZ), A(163, 350, 36.5, AZ), A(170, 390, 37, AZ), A(176.5, 411, 31, AZ), A(177, 426, 24.5, AZ)]);
+// 親指は手の内側の前寄りにつき、先が指の上にかぶさる。その下の線(CREASE)が手のくびれになる
+const THUMB = [A(159, 390, 15, 0.042), A(163, 411, 13, 0.045)];
+const CREASE = [[153, 425.5], [163, 424.5], [170, 421.5], [175, 416]].map(([ox, y]) => [px(ox), Y(y)]);
+/** 親指の下のくびれへの近さ(0..1)。ここは溝を掘り、毛を短く暗くする */
+export function thumbCrease(x, y, z) {
+  const ax = Math.abs(x);
+  if (y > 0.26 || y < 0.15 || ax < 0.28 || z < -0.02) return 0;
+  let d = 1;
+  for (let i = 0; i < CREASE.length - 1; i++) {
+    const [a, b] = [CREASE[i], CREASE[i + 1]], ex = b[0] - a[0], ey = b[1] - a[1];
+    const t = clamp(((ax - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey));
+    d = Math.min(d, Math.hypot(ax - a[0] - ex * t, y - a[1] - ey * t));
+  }
+  return Math.exp(-((d / px(4)) ** 2)) * smooth(-0.02, 0.02, z);
+}
 
 const ARM_DEPTH = 1.4; // 三面図の横向きでは、腕は幅より前後に厚い
 function arm(x, y, z) {
   let d = 1e9;
   for (let i = 0; i < ARM.length - 1; i++) d = Math.min(d, cone(x, y, z, ARM[i], ARM[i + 1], ARM_DEPTH));
-  return smin(d, cone(x, y, z, THUMB[0], THUMB[1], ARM_DEPTH), 0.008);
+  return smin(d, cone(x, y, z, THUMB[0], THUMB[1], ARM_DEPTH), 0.006) + 0.012 * thumbCrease(x, y, z);
 }
 export function armCenterX(y) {
   for (let i = 0; i < ARM.length - 1; i++) {
@@ -149,15 +163,16 @@ export function armCenterX(y) {
 // 正本は遠近のついた写真なので、手前にある顔は実際より大きく、画面の中心から離れて写っている。
 // 正本と同じ構図で見たときに重なるよう、顔まわりの実測値はその分だけ縮めて置く
 export const FRONT = 0.94;
-export const FX = (x) => X(x) * FRONT;
+export const FACE_SHIFT = 1.4; // 正本の顔(切り抜き・目・口)は、体の中心より 1.4px 右に寄っている
+export const FX = (x) => X(x + FACE_SHIFT) * FRONT;
 export const FY = (y) => 0.494 + (Y(y) - 0.494) * FRONT - px(3); // 正本のカメラは体の中心の高さにある
 export const fpx = (v) => px(v) * FRONT;
 // 正本の顔の輪郭(5倍に拡大してなぞった線)。上下とも角の丸い四角で、いちばん広いのは中央より少し下
-export const FACE = { y: FY(153), w: fpx(89), top: fpx(76), bottom: fpx(56), nTop: 2.4, nBottom: 2.8 };
+export const FACE = { x: fpx(FACE_SHIFT), y: FY(153), w: fpx(89), top: fpx(76), bottom: fpx(56.5), nTop: 2.4, nBottom: 3 };
 export function faceRadius(x, y) {
   const dy = y - FACE.y;
   const h = dy > 0 ? FACE.top : FACE.bottom, n = dy > 0 ? FACE.nTop : FACE.nBottom;
-  return (Math.abs(x / FACE.w) ** n + Math.abs(dy / h) ** n) ** (1 / n);
+  return (Math.abs((x - FACE.x) / FACE.w) ** n + Math.abs(dy / h) ** n) ** (1 / n);
 }
 export const openingDistance = (x, y) => (faceRadius(x, y) - 1) * 0.15;
 
@@ -181,6 +196,21 @@ export function parts(x, y, z) {
 }
 // 肩では胴と一体、脇より下では腕が離れる
 export const armFree = (y) => 1 - smooth(Y(335), Y(280), y);
+
+/** 脇から下で、腕と胴が寄り添うくぼみへの近さ(0..1) */
+export function armCrease(x, y, z) {
+  if (y > Y(280) || y < Y(440) || Math.abs(x) < 0.18) return 0;
+  const p = parts(x, y, z);
+  return armFree(y) * Math.exp(-Math.max(0, Math.max(p.arm, p.torso) - 0.003) / 0.013);
+}
+
+/** 脇から下で腕と胴を切り離す、細い切れ目(正の値=すき間)。くっついたままだと、腕を上げたとき皮が膜のように伸びる */
+export const SLIT_TOP = Y(312);
+export function armSlit(x, y, z, half) {
+  if (y > Y(290) || y < Y(440) || Math.abs(x) < 0.18) return -1;
+  const p = parts(x, y, z);
+  return lerp(-0.03, half, smooth(Y(292), Y(318), y)) - 0.5 * Math.abs(p.arm - p.torso);
+}
 
 /** soft: 陰影用。腕と胴を広くなじませた形(くぼみに硬い影の線が出ないよう、法線だけこちらから取る) */
 export function body(x, y, z, soft = false) {

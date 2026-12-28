@@ -18,8 +18,8 @@ scene.background = new THREE.Color('#f4f3f2');
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.06).texture;
 scene.environmentIntensity = 0.3;
 // 光は正本の明暗(右横寄りの光、左側は暖色の影)を、場所ごとの色差が最小になるよう合わせ込んである
-const key = new THREE.DirectionalLight('#ffffff', 1.39);
-key.position.set(0.749, 0.561, 0.353).normalize().multiplyScalar(6);
+const key = new THREE.DirectionalLight(new THREE.Color(1, 1.03, 1.05), 1.694);
+key.position.set(0.778, 0.575, 0.256).normalize().multiplyScalar(6);
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
 Object.assign(key.shadow.camera, { left: -1, right: 1, top: 1.1, bottom: -1, near: 0.5, far: 12 });
@@ -29,7 +29,7 @@ const fill = new THREE.DirectionalLight('#fff4ea', 0);
 fill.position.set(-2, 1.2, 1.4);
 const rim = new THREE.DirectionalLight('#fff6ec', 0.2);
 rim.position.set(-0.8, 1.8, -2);
-scene.add(key, key.target, fill, rim, new THREE.HemisphereLight(new THREE.Color(0.526, 0.437, 0.324), new THREE.Color(1.64, 1.357, 1.177), 0.907));
+scene.add(key, key.target, fill, rim, new THREE.HemisphereLight(new THREE.Color(0.437, 0.361, 0.222), new THREE.Color(1.743, 1.436, 1.271), 0.907));
 
 // 接地影
 const blob = document.createElement('canvas'); blob.width = blob.height = 128;
@@ -82,7 +82,7 @@ model.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.receiveShadow
 body.castShadow = true; skin.castShadow = true;
 const flag = buildFlag();
 flag.applyMatrix4(flagMatrix());
-flag.castShadow = true; flag.visible = false;
+flag.castShadow = false; flag.visible = false;
 part('Hand_L').add(flag);
 scene.add(model);
 const helper = new THREE.SkeletonHelper(model);

@@ -11,7 +11,7 @@ function paint(g, hex) {
 }
 
 export function buildFlag() {
-  const W = 0.2, H = 0.134, x0 = 0.007, y0 = 0.158;
+  const W = 0.174, H = 0.118, x0 = 0.007, y0 = 0.115;
   const wave = (x) => 0.011 * Math.sin((x - x0) * 30) * ((x - x0) / W) + 0.02 * ((x - x0) / W) ** 2;
   const bend = (g, lift) => {
     const P = g.attributes.position;
@@ -20,8 +20,8 @@ export function buildFlag() {
     return g;
   };
   const parts = [
-    paint(new THREE.CylinderGeometry(0.0075, 0.0085, 0.4, 12).translate(0, 0.115, 0), '#b98a55'),
-    paint(new THREE.SphereGeometry(0.015, 14, 10).translate(0, 0.325, 0), '#b98a55'),
+    paint(new THREE.CylinderGeometry(0.0085, 0.0095, 0.335, 14).translate(0, 0.0825, 0), '#b98a55'),
+    paint(new THREE.SphereGeometry(0.015, 14, 10).translate(0, 0.258, 0), '#b98a55'),
     paint(bend(new THREE.PlaneGeometry(W, H, 28, 8).translate(x0 + W / 2, y0 + H / 2, 0), 0), '#f7f5ef'),
   ];
   for (const side of [1, -1]) { // 日の丸は布の表裏に1枚ずつ

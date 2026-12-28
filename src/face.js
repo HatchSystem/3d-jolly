@@ -9,18 +9,19 @@ export function faceSkin(origin) {
   const skin = srgb(231, 215, 190), rim = srgb(204, 164, 128), blush = srgb(214, 138, 127), c = new THREE.Color();
   const put = (x, y) => {
     pos.push(x - origin.x, y - origin.y, faceZ(x, y) - origin.z);
-    uv.push(0.5 + x / (2.3 * FACE.w), 0.5 + (y - FACE.y) / (2.3 * FACE.w));
-    c.copy(skin).lerp(rim, 0.25 * smooth(0.55, 0.95, faceRadius(x, y)) + 0.4 * smooth(0.9, 1.03, faceRadius(x, y)));
-    c.multiplyScalar(lerp(1, 0.9, smooth(FACE.y - 0.25 * FACE.bottom, FACE.y - FACE.bottom, y))); // 正本は、あごに向かって少し暗くなる
-    const b = [[222.5, 167], [330.5, 165.5]].reduce((m, [bx, by]) => Math.max(m, Math.exp(-(((x - FX(bx)) / fpx(19)) ** 2) - ((y - FY(by)) / fpx(15)) ** 2)), 0);
-    c.lerp(blush, 0.7 * b);
+    uv.push(0.5 + (x - FACE.x) / (2.3 * FACE.w), 0.5 + (y - FACE.y) / (2.3 * FACE.w));
+    c.copy(skin).lerp(rim, 0.16 * smooth(0.55, 0.95, faceRadius(x, y)) + 0.55 * smooth(0.92, 1.03, faceRadius(x, y)));
+    c.lerp(rim, 0.52 * smooth(FACE.y - 0.3 * FACE.bottom, FACE.y - FACE.bottom, y)); // 正本は、あごに向かって少し暗くなる
+    const b = [[223.1, 167], [332.1, 166]].reduce((m, [bx, by]) => Math.max(m, Math.exp(-(((x - FX(bx)) / fpx(22)) ** 2) - ((y - FY(by)) / fpx(17)) ** 2)), 0);
+    c.multiplyScalar(1 + 0.042 * Math.max(-1, Math.min(1, (x - FACE.x) / FACE.w))); // 正本は右から光が当たり、右のほほが明るい
+    c.lerp(blush, 0.62 * b);
     col.push(c.r, c.g, c.b);
   };
-  put(0, FACE.y);
+  put(FACE.x, FACE.y);
   for (let r = 1; r <= rings; r++) for (let s = 0; s < seg; s++) {
     const a = (s / seg) * Math.PI * 2, cx = Math.cos(a), sy = Math.sin(a);
-    const k = 1 / faceRadius(cx * 0.1, FACE.y + sy * 0.1) * 0.1 * (r / rings) * 1.09;
-    put(cx * k, FACE.y + sy * k);
+    const k = 1 / faceRadius(FACE.x + cx * 0.1, FACE.y + sy * 0.1) * 0.1 * (r / rings) * 1.09;
+    put(FACE.x + cx * k, FACE.y + sy * k);
   }
   for (let s = 0; s < seg; s++) {
     const n = (s + 1) % seg;
@@ -46,8 +47,8 @@ const EL = 228.8, ER = 324.2, EY = 143.5, MX = 277.5;
 const eye = (x, o = {}) => ({ x, y: EY, a: 10.1, b: 10.5, c: 0, p: 2, d: 3.4, lift: 0, tilt: 0, ...o });
 const arc = (x, c, o = {}) => eye(x, { a: 10.5, b: 1.5, c, p: 7, d: 1.6, y: EY - c * 0.5, ...o });
 const none = (o) => ({ a: 0.01, b: 0.01, c: 0, p: 2, d: 0.01, lift: -6, tilt: 0, ...o });
-const shine = (x, o = {}) => ({ x: x + 3, y: EY - 4, a: 2.3, b: 2.5, c: 0, p: 2, d: 1, lift: 2.5, tilt: 0, ...o });
-const mouth = (o = {}) => ({ x: MX, y: 167, a: 13.4, b: 1.5, c: 5.6, p: 7, d: 1.4, lift: 0, tilt: 0, ...o });
+const shine = (x, o = {}) => ({ x: x + 4.2, y: EY - 4.8, a: 2, b: 2.4, c: 0, p: 2, d: 1, lift: 2.5, tilt: 0, ...o });
+const mouth = (o = {}) => ({ x: MX, y: 168, a: 13.8, b: 1.7, c: 6.2, p: 7, d: 1.4, lift: 0, tilt: 0, ...o });
 const brow = (x, o = {}) => ({ x, y: 122, a: 7.5, b: 1.3, c: -2, p: 5, d: 1.2, lift: 0, tilt: 0, ...o });
 
 const BASE = {
@@ -60,7 +61,7 @@ const BASE = {
 };
 const noShine = { shineR: none({ x: EL, y: EY }), shineL: none({ x: ER, y: EY }) };
 const both = (f) => ({ eyeR: f(EL, 1), eyeL: f(ER, -1) });
-const moved = (dx, dy) => ({ ...both((x) => eye(x + dx, { y: EY + dy })), shineR: shine(EL + dx, { y: EY + dy - 4 }), shineL: shine(ER + dx, { y: EY + dy - 4 }) });
+const moved = (dx, dy) => ({ ...both((x) => eye(x + dx, { y: EY + dy })), shineR: shine(EL + dx, { y: EY + dy - 4.8 }), shineL: shine(ER + dx, { y: EY + dy - 4.8 }) });
 
 export const EXPRESSIONS = {
   Happy: { ...both((x) => arc(x, -7)), ...noShine, mouth: mouth({ y: 169, a: 10.5, b: 4.6, c: 3, p: 2.2, d: 1.6 }), tongue: { ...BASE.tongue, x: MX, y: 171, a: 5.5, b: 2, d: 1, lift: 1.2 } },
@@ -76,7 +77,7 @@ export const EXPRESSIONS = {
 };
 
 const COLORS = {
-  eye: srgb(22, 22, 24), shine: srgb(255, 255, 255), mouth: srgb(60, 36, 28), tongue: srgb(226, 120, 104),
+  eye: srgb(13, 13, 14), shine: srgb(226, 226, 228), mouth: srgb(42, 24, 19), tongue: srgb(226, 120, 104),
   brow: srgb(96, 66, 46), tear: srgb(128, 200, 240), sweat: srgb(128, 200, 240),
 };
 const NU = 22, NV = 14;
