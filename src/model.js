@@ -131,7 +131,7 @@ function buildBody(f, step, tint, fs = f) {
 // ---- 毛 -------------------------------------------------------------------------
 // 下毛: 地肌に薄い層を重ね、縦長の毛束の模様で抜く(面全体に、密な束と谷の濃淡を出す)
 // 上毛: 極細の三角形を1本ずつ植える。束に沿って寝る毛と、輪郭をぼかす短いうぶ毛の2役
-const FUR_ROOT = color('#c8aa8a'), FUR_TIP = color('#ecdcc6');
+const FUR_ROOT = color('#c7a88e'), FUR_TIP = color('#ebd9cb');
 // 陰に入った毛は、光が毛の中で何度も跳ね返るので、暗いほど赤みと黄みが残る(r,g,b の効きの差)
 const SHADE = [0.7, 1, 1.3], ARM_SHADE = 0.12;
 const multiply = (c, m, k) => { c.r *= lerp(1, m[0], k); c.g *= lerp(1, m[1], k); c.b *= lerp(1, m[2], k); return c; };
@@ -359,7 +359,7 @@ export function buildCharacter({ fur = 240000, step = 0.0078 } = {}) {
     m.bind(skeleton, new THREE.Matrix4());
   };
 
-  const base = buildBody(split(0.0068, fur ? 0.003 : 0), step, color(fur ? '#ccb599' : '#e8d8c0'), fs);
+  const base = buildBody(split(0.0068, fur ? 0.003 : 0), step, color(fur ? '#cbb39d' : '#e7d5c5'), fs);
   skinned('Body', base.geometry, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 1, sheen: fur ? 0 : 0.6, sheenRoughness: 0.6, sheenColor: color('#fff0d8') }));
   if (fur) {
     const shells = Array.from({ length: SHELLS }, (_, L) => shellPile(L));
