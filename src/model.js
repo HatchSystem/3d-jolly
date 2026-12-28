@@ -127,7 +127,7 @@ function buildBody(f, step, tint, fs = f) {
 // ---- 毛 -------------------------------------------------------------------------
 // 下毛: 地肌に薄い層を重ね、縦長の毛束の模様で抜く(面全体に、密な束と谷の濃淡を出す)
 // 上毛: 極細の三角形を1本ずつ植える。束に沿って寝る毛と、輪郭をぼかす短いうぶ毛の2役
-const FUR_ROOT = color('#c1a988'), FUR_TIP = color('#ebdfc7');
+const FUR_ROOT = color('#bea686'), FUR_TIP = color('#e7dbc4');
 // 陰に入った毛は、光が毛の中で何度も跳ね返るので、暗いほど赤みと黄みが残る(r,g,b の効きの差)
 const SHADE = [0.7, 1, 1.3], ARM_SHADE = 0.12;
 const multiply = (c, m, k) => { c.r *= lerp(1, m[0], k); c.g *= lerp(1, m[1], k); c.b *= lerp(1, m[2], k); return c; };
@@ -254,7 +254,7 @@ function buildShells(f, step, layers, height, fs = f) {
 }
 
 // うぶ毛の割合 / 寝た毛の浮き / 束の丸み / 束の筋と谷の濃淡 / 根元の高さ(下毛の厚みに対して) / 根元の暗さ
-const FUZZ = 0.62, LIFT = 0.18, ROUND = 0.5, TONE = 0.4, ROOT = 0.75, VALLEY = 0.24;
+const FUZZ = 0.72, LIFT = 0.18, ROUND = 0.5, TONE = 0.3, ROOT = 0.75, VALLEY = 0.1;
 /** 上毛。裏から見ても法線が反転しないよう、表裏の三角形を両方持つ。lift は下毛に埋もれないための根元の高さ */
 function buildStrands({ P, N, ao, index }, count, lift) {
   const rnd = mulberry(20261225), tris = index.length / 3, cdf = new Float64Array(tris);
@@ -283,6 +283,7 @@ function buildStrands({ P, N, ao, index }, count, lift) {
     const shade = [mix(ao, 0), mix(ao, 1), mix(ao, 2)];
     const scale = comb(p, n, flow), sk = weights(p.x, p.y, p.z), calm = 1 - _near, fuzz = rnd() < FUZZ;
     const [tl, off] = tuftSeed(p, n, flow, cc), lock = tuft(p.x, p.y, p.z) / 1.6;
+    // 1画素より細い毛は、動かすと明滅する。寝た毛は太めに、1本の中の色差は小さくして抑える
     // うぶ毛は短い毛ほど多く、長い毛ほどまばらにして、輪郭をふんわり消す
     const len = fuzz ? (0.009 + Math.min(0.02, -0.008 * Math.log(1 - rnd()))) * scale * lerp(0.82, 1, smooth(0.1, 0.22, p.y)) : 0.021 * lerp(0.75, 1.2, rnd()) * (1 + 0.15 * lock) * lerp(0.88, 1.12, tl) * scale;
     if (fuzz) dir.copy(n).multiplyScalar(lerp(0.5, 1.05, rnd())).addScaledVector(flow, 0.75); else dir.copy(n).multiplyScalar(LIFT * lerp(0.5, 1.5, rnd())).addScaledVector(flow, 0.95);
@@ -292,7 +293,7 @@ function buildStrands({ P, N, ao, index }, count, lift) {
     p.addScaledVector(n, lift * scale * lerp(0.5, 0.9, rnd()));
     r.copy(p).addScaledVector(dir, len);
     if (!fuzz) r.addScaledVector(cc, 0.8 * calm); // 毛先を束の筋へ寄せる
-    side.crossVectors(dir, n).normalize().applyAxisAngle(dir, (rnd() - 0.5) * 1.8).multiplyScalar((fuzz ? 0.0004 : 0.00085) * lerp(0.7, 1.3, rnd()));
+    side.crossVectors(dir, n).normalize().applyAxisAngle(dir, (rnd() - 0.5) * 1.8).multiplyScalar((fuzz ? 0.00045 : 0.0014) * lerp(0.7, 1.3, rnd()));
     r.y = Math.max(r.y, 0.0012); p.y = Math.max(p.y, 0.0008);
 
     const o = s * 9;
@@ -305,7 +306,7 @@ function buildStrands({ P, N, ao, index }, count, lift) {
     const depth = fuzz ? 0 : lerp(1, 0.25, up) * (1 + 0.45 * shadowed(p.y));
     const v0 = lerp(0.985, 1.015, rnd()) + 0.05 * shadowed(p.y) + depth * (TONE * (0.45 - off) + 0.16 * (tl - 0.5) + 0.11 * lock);
     [0, 0, 1].forEach((t, k) => {
-      c.copy(FUR_ROOT).lerp(FUR_TIP, fuzz ? lerp(0.85, 1.06, t * smooth(0.1, 0.3, p.y)) : lerp(0.68, 1.04, t)).multiplyScalar(v0 * (t ? 1 : 1 - VALLEY * depth));
+      c.copy(FUR_ROOT).lerp(FUR_TIP, fuzz ? 0.9 : lerp(0.8, 1, t)).multiplyScalar(v0 * (t ? 1 : 1 - VALLEY * depth));
       multiply(c, HEM_SHADE, rimness(p.x, p.y, p.z) ** 2);
       col.set([c.r * shade[0], c.g * shade[1], c.b * shade[2], 1].map((x) => Math.round(clamp(x) * 255)), s * 12 + 4 * k);
     });
@@ -323,13 +324,13 @@ function buildStrands({ P, N, ao, index }, count, lift) {
   return g;
 }
 
-const DEEP = 0.25; // いちばん下の層をどれだけ暗くするか
+const DEEP = 0.15; // いちばん下の層をどれだけ暗くするか
 const SHELLS = 8, SHELL_HEIGHT = 0.0115;
 const pile = (name, extra) => new THREE.MeshPhysicalMaterial({ name, vertexColors: true, roughness: 1, sheen: 0.5, sheenRoughness: 0.6, sheenColor: color('#fff0da'), ...extra });
 // 層が上がるほどしきい値を上げ、毛を先細りにする(模様は書き出し時に埋め込む)
 const shellPile = (L) => pile(`FurShell_${L + 1}`, { alphaTest: 0.06 + 0.86 * (L / (SHELLS - 1)) ** 1.15 });
 
-export function buildCharacter({ fur = 260000, step = 0.0078 } = {}) {
+export function buildCharacter({ fur = 240000, step = 0.0078 } = {}) {
   // 脇の下では毛が押しつぶされるので、地肌を引っこめずに腕と胴を密着させる
   const f = fur ? (x, y, z) => body(x, y, z) + FUR_DEPTH * smooth(0, 0.03, y) * (1 - 0.85 * smooth(0.215, 0.27, y) * armCrease(x, y, z)) * (1 - 0.66 * hem(x, y, z)) : (x, y, z) => body(x, y, z);
   const split = (half, sink = 0) => (x, y, z) => Math.max(f(x, y, z) + sink * hem(x, y, z), armSlit(x, y, z, half));
