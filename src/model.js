@@ -222,7 +222,7 @@ function buildStrands({ P, N, ao, index }, count, lift) {
     dir.normalize();
     p.addScaledVector(n, lift * scale * lerp(0.5, 0.9, rnd()));
     r.copy(p).addScaledVector(dir, len);
-    side.crossVectors(dir, n).normalize().applyAxisAngle(dir, (rnd() - 0.5) * 1.8).multiplyScalar((upright ? 0.00042 : 0.00058) * lerp(0.7, 1.3, rnd()));
+    side.crossVectors(dir, n).normalize().applyAxisAngle(dir, (rnd() - 0.5) * 1.8).multiplyScalar((upright ? 0.00038 : 0.0005) * lerp(0.7, 1.3, rnd()));
     r.y = Math.max(r.y, 0.0012); p.y = Math.max(p.y, 0.0008);
 
     const o = s * 9;
@@ -251,7 +251,7 @@ function buildStrands({ P, N, ao, index }, count, lift) {
 
 const SHELLS = 10, SHELL_HEIGHT = 0.0115;
 
-export function buildCharacter({ fur = 150000, step = 0.0078 } = {}) {
+export function buildCharacter({ fur = 200000, step = 0.0078 } = {}) {
   const f = fur ? (x, y, z) => body(x, y, z) + FUR_DEPTH * smooth(0, 0.03, y) : (x, y, z) => body(x, y, z);
   const fs = (x, y, z) => body(x, y, z, true) + (fur ? FUR_DEPTH * smooth(0, 0.03, y) : 0);
   const group = new THREE.Group();
@@ -288,7 +288,7 @@ export function buildCharacter({ fur = 150000, step = 0.0078 } = {}) {
     head.add(m);
     return m;
   };
-  add('Face_Skin', faceSkin(origin), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
+  add('Face_Skin', faceSkin(origin), new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 1, specularIntensity: 0.15, sheen: 0.5, sheenRoughness: 0.8, sheenColor: color('#ffe9d2') })); // つやのないスエード調
   const features = add('Face_Features', faceFeatures(origin), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22 }));
   features.updateMorphTargets();
   const names = Object.keys(EXPRESSIONS);

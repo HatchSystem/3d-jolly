@@ -17,19 +17,19 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color('#f4f3f2');
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.06).texture;
 scene.environmentIntensity = 0.3;
-// 光は正本の明暗(右手前からの低めの光、左側は影)を実測して合わせてある
-const key = new THREE.DirectionalLight('#ffffff', 1.7);
-key.position.set(1.96, 1.3, 2.0).normalize().multiplyScalar(6);
+// 光は正本の明暗(右横寄りの光、左側は暖色の影)を、場所ごとの色差が最小になるよう合わせ込んである
+const key = new THREE.DirectionalLight('#ffffff', 1.49);
+key.position.set(0.749, 0.561, 0.353).normalize().multiplyScalar(6);
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
 Object.assign(key.shadow.camera, { left: -1, right: 1, top: 1.1, bottom: -1, near: 0.5, far: 12 });
 key.shadow.radius = 8; key.shadow.intensity = 0.7; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.012;
 key.target.position.set(0, 0.45, 0);
-const fill = new THREE.DirectionalLight('#fff4ea', 0.05);
+const fill = new THREE.DirectionalLight('#fff4ea', 0);
 fill.position.set(-2, 1.2, 1.4);
-const rim = new THREE.DirectionalLight('#fff6ec', 0.7);
+const rim = new THREE.DirectionalLight('#fff6ec', 0.2);
 rim.position.set(-0.8, 1.8, -2);
-scene.add(key, key.target, fill, rim, new THREE.HemisphereLight('#fff5e6', '#ecd6bd', 0.55));
+scene.add(key, key.target, fill, rim, new THREE.HemisphereLight(new THREE.Color(0.961, 0.852, 0.766), new THREE.Color(1.162, 0.731, 0.468), 0.86));
 
 // 接地影
 const blob = document.createElement('canvas'); blob.width = blob.height = 128;
