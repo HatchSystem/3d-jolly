@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { buildCharacter } from '../src/model.js';
 import { buildFlag } from '../src/props.js';
-import { furTexture } from '../src/furtexture.js';
+import { furTexture, suedeTexture } from '../src/furtexture.js';
 
 globalThis.FileReader ??= class {
   readAsArrayBuffer(blob) { blob.arrayBuffer().then((r) => { this.result = r; this.onloadend?.(); }); }
@@ -117,7 +117,7 @@ const targets = process.argv.slice(2);
 for (const { file, options, prop } of (targets.length ? targets : Object.keys(MODELS)).map((k) => MODELS[k])) {
   console.time(file);
   const { group, clips = [] } = prop ? { group: prop() } : buildCharacter(options), scene = sceneOf(group);
-  const images = [['FurShell', furTexture(), [9729, 9987]], ...materialColors(scene)];
+  const images = [['FurShell', furTexture(), [9729, 9987]], ['Face_Skin', suedeTexture(), [9729, 9987]], ...materialColors(scene)];
   const glb = embed(await exporter.parseAsync(scene, { binary: true, animations: holdRest(clips, scene), onlyVisible: false }), images);
   fs.writeFileSync(`dist/${file}`, glb);
   console.timeEnd(file);

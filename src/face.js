@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FX, FY, fpx, FACE, faceZ, faceRadius, smooth, lerp } from './shape.js';
 import { tone } from './tone.js';
+import { NAP_MEAN } from './furtexture.js';
 
 const srgb = (r, g, b) => new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
 
@@ -15,7 +16,7 @@ export function faceSkin(origin) {
     const r = faceRadius(x, y), e = Math.min(1, r * r), v = Math.min(0.9, (y - FACE.y) / fpx(60)), s = Math.max(-1, Math.min(1, (x - FACE.x) / FACE.w)), at = (cx, w) => (x - FX(cx)) / fpx(w);
     pos.push(x - origin.x, y - origin.y, faceZ(x, y) - origin.z);
     uv.push(0.5 + (x - FACE.x) / (2.3 * FACE.w), 0.5 + (y - FACE.y) / (2.3 * FACE.w));
-    c.copy(skin).multiplyScalar(1 + 0.042 * s); // 正本は右から光が当たり、右のほほが明るい
+    c.copy(skin).multiplyScalar((1 + (0.042 + 0.07 * smooth(0.5, 1, Math.abs(y - FACE.y) / (y > FACE.y ? FACE.top : FACE.bottom))) * s) / NAP_MEAN); // 正本は右から光が当たり、右のほほが明るい
     tint(1, 1, 1 + 0.09 * Math.max(0, s) ** 1.5); // 右の外側は黄みが抜けて、やや桃色になる
     tint((1 + 0.084 * v) * (1 - 0.1 * e), (1 + 0.114 * v) * (1 - 0.13 * e), (1 + 0.11 * v) * (1 - 0.08 * e)); // 中央から上は黄みのある明るいクリーム色で、外側とあごはわずかに赤みへ寄る
     const b = [225.8, 329.8].reduce((m, cx) => Math.max(m, Math.exp(-((at(cx, 20) ** 2 + ((y - FY(164)) / fpx(21)) ** 2) ** 1.35))), 0); // ほほは中心が平らで、輪郭なく消える

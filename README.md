@@ -16,7 +16,7 @@
 - ボーン15本: `Root / Hips / Spine / Chest / Head`、左右の `Arm / ForeArm / Hand / Leg / Foot`
 - 表情モーフ（`Face_Features`）: `Happy Joy Surprised Thinking Troubled Cry Determined Sleepy Wink Blink`
 - アニメーション: `Idle Wave Walk Jump HoldFlag Blink`
-- 毛と肌の色は頂点カラー、目・口・旗は小さな色見本のテクスチャです。本体と顔の肌には、テクスチャを描き足すためのUVも付いています。
+- 毛と肌の色は頂点カラー、目・口・旗は小さな色見本のテクスチャです。顔の肌には、スエードのような細かなきめのテクスチャ（GLBに内蔵）を重ねています。本体には、テクスチャを描き足すためのUVも付いています。
 - 完全版の下毛（`Fur_Under`）だけ、毛の模様のテクスチャ（GLBに内蔵）を使います。8枚の層を、層ごとに違うアルファのしきい値で抜いて毛を表しています。
 
 ## 作り直す

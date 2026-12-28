@@ -375,7 +375,7 @@ export function buildCharacter({ fur = 240000, step = 0.0078 } = {}) {
     head.add(m);
     return m;
   };
-  add('Face_Skin', faceSkin(origin), new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 1, specularIntensity: 0.15, sheen: 0.5, sheenRoughness: 0.8, sheenColor: color('#ffe9d2') })); // つやのないスエード調
+  add('Face_Skin', faceSkin(origin), new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 1, specularIntensity: 0 })); // スエード調。反射をなくし、きめは模様の画像(suedeTexture)で出す
   const features = add('Face_Features', faceFeatures(origin), new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 1, specularIntensity: 0 })); // 目のつやは形で描いてある。部屋の映り込みが足されると黒が浅くなる
   features.updateMorphTargets();
   const names = Object.keys(EXPRESSIONS);

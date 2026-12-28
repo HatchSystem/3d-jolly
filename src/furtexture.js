@@ -2,14 +2,15 @@
 // 層ごとにアルファのしきい値を上げていくと、毛束の芯と毛先だけが上の層に残り、束と束のあいだは低く暗い谷になる。
 export const FUR_TILE = 0.1; // タイル1枚が覆う大きさ(身長=1)。縦(V)が毛流れの向きで、V の小さいほうが毛先
 
+const random = (seed) => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
 export function furTexture(size = 512) {
-  let seed = 77;
-  const rnd = () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  const rnd = random(77);
   // nx × ny 個の束を少しずつずらして並べる。どの画素でも、いちばん高い束が見える
   const layer = (nx, ny, wide, long, low) => {
     const cw = size / nx, ch = size / ny, items = Array.from({ length: nx * ny }, (_, k) => [((k % nx) + 0.5 + (rnd() - 0.5) * 0.9) * cw, (Math.floor(k / nx) + 0.5 + (rnd() - 0.5) * 0.9) * ch, lerp(low, 1, rnd()), rnd()]);
@@ -35,5 +36,29 @@ export function furTexture(size = 512) {
   }
   return { width: size, height: size, data }; // グレー+アルファ
 }
+
+// 顔の肌のきめ。細かな起毛と、ゆるいむらを重ねる。なめらかすぎる面は、反射がなくても樹脂のように光って見える
+const NAP = [[0.8, 0.014], [2.2, 0.003], [6, 0.0015]]; // [ぼかしの幅(画素), 濃淡の強さ]
+export const NAP_MEAN = 0.95; // 平均の明るさ(リニア)。肌の色のほうで、この分を割り戻す
+export function suedeTexture(size = 1024) {
+  const rnd = random(5), sum = new Float32Array(size * size);
+  for (const [width, strength] of NAP) {
+    let a = Float32Array.from(sum, () => rnd() - 0.5);
+    const reach = Math.ceil(width * 2.5), kernel = Array.from({ length: 2 * reach + 1 }, (_, i) => Math.exp(-((i - reach) ** 2) / (2 * width * width)));
+    for (const along of [true, false]) {
+      const b = new Float32Array(size * size);
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) for (let i = -reach; i <= reach; i++) {
+        b[y * size + x] += kernel[i + reach] * (along ? a[y * size + ((x + i + size) % size)] : a[((y + i + size) % size) * size + x]);
+      }
+      a = b;
+    }
+    const spread = Math.sqrt(a.reduce((s, t) => s + t * t, 0) / a.length);
+    a.forEach((t, k) => (sum[k] += (strength * t) / spread));
+  }
+  const data = new Uint8Array(size * size * 3), base = 1.055 * NAP_MEAN ** (1 / 2.4) - 0.055;
+  sum.forEach((t, k) => data.fill(Math.round(255 * clamp(base * (1 + t))), k * 3, k * 3 + 3));
+  return { width: size, height: size, data };
+}
+
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v) => Math.min(1, Math.max(0, v));
