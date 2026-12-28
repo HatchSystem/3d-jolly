@@ -110,8 +110,8 @@ const exporter = new GLTFExporter().register((writer) => {
 });
 
 fs.mkdirSync('dist', { recursive: true });
-// full: 毛つきの完全版 / lite: 毛なしの軽量版 / flag: 旗だけ
-const MODELS = { full: { file: 'jolly.glb' }, lite: { file: 'jolly-lite.glb', options: { fur: 0 } }, flag: { file: 'flag.glb', prop: buildFlag } };
+// full: 毛つきの完全版 / fluffy: 毛足の長い版 / lite: 毛なしの軽量版 / flag: 旗だけ
+const MODELS = { full: { file: 'jolly.glb' }, fluffy: { file: 'jolly-fluffy.glb', options: { fur: 90000, long: 130000, ruff: 42000 } }, lite: { file: 'jolly-lite.glb', options: { fur: 0 } }, flag: { file: 'flag.glb', prop: buildFlag } };
 // 例: node scripts/export.mjs lite（省略時はすべて）
 const targets = process.argv.slice(2);
 for (const { file, options, prop } of (targets.length ? targets : Object.keys(MODELS)).map((k) => MODELS[k])) {

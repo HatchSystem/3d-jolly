@@ -24,6 +24,8 @@
   button:focus-visible { outline: 2px solid var(--brown); outline-offset: 2px; }
   label { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
   input { accent-color: var(--brown); width: 16px; height: 16px; }
+  #coat-note { margin: 6px 0 0; font-size: 12px; color: var(--soft); }
+  #coat-note:empty { display: none; }
   @media (max-width: 760px) {
     body { grid-template-columns: 1fr; grid-template-rows: 56% 44%; }
     aside { border-left: 0; border-top: 1px solid var(--line); padding: 16px; }
@@ -36,6 +38,7 @@
 <main id="stage"><canvas aria-label="Jollyの3Dモデル。ドラッグで回転できます"></canvas><div id="loading" role="status">モデルを読み込んでいます</div></main>
 <aside>
   <section><h2>向き</h2><div class="grid three" id="views"></div></section>
+  <section id="coat" hidden><h2>毛の長さ</h2><div class="grid" id="coats"></div><p id="coat-note" role="status"></p></section>
   <section><h2>表情</h2><div class="grid" id="faces"></div></section>
   <section><h2>動き</h2><div class="grid" id="moves"></div></section>
   <section><h2>表示</h2>

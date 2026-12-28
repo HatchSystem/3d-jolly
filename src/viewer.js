@@ -80,10 +80,11 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.enablePan = false;
 controls.minDistance = 0.6; controls.maxDistance = 9; controls.maxPolarAngle = Math.PI * 0.53;
 controls.target.set(0, 0.5, 0);
+let roomy = 1; // 毛足の長い版は、ふくらんだ毛の分だけ引いて見る
 const VIEWS = { 正面: 0, 斜め: -35, 横: -90, 背面: 180, 顔: 'face', 上: 'top' };
 function view(name) {
-  const v = VIEWS[name], fit = Math.max(1, 0.98 / camera.aspect);
-  controls.target.set(0, v === 'face' ? 0.76 : 0.5, 0);
+  const v = VIEWS[name], fit = roomy * Math.max(1, 0.98 / camera.aspect);
+  controls.target.set(0, v === 'face' ? 0.76 : roomy > 1 ? 0.53 : 0.5, 0);
   const a = typeof v === 'number' ? (v * Math.PI) / 180 : 0, d = (v === 'face' ? 2.2 : 4.05) * fit, e = v === 'top' ? 0.85 : 0.02;
   camera.position.set(Math.sin(a) * Math.cos(e) * d, controls.target.y + Math.sin(e) * d, Math.cos(a) * Math.cos(e) * d);
   controls.update();
@@ -102,8 +103,11 @@ async function modelBytes() {
     delete window.MODEL;
     return bytes.buffer;
   }
-  const response = await fetch(window.MODEL_URL);
-  if (!response.ok) throw new Error(`${window.MODEL_URL}: ${response.status}`);
+  return download(window.MODEL_URL);
+}
+async function download(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
   return response.arrayBuffer();
 }
 const gltf = await modelBytes().then((b) => new GLTFLoader().parseAsync(b, '')).catch((e) => {
@@ -150,7 +154,8 @@ near *= smoothstep(-0.12, -0.02, rest.z); // 背中側から見える脇は、�
 outgoingLight *= mix(vec3(1.0), mix(mix(crease[arm], crease[arm + 1], smoothstep(0.26, 0.38, rest.y)), crease[arm + 2], smoothstep(0.38, 0.48, rest.y)), near);
 #include <opaque_fragment>`);
 }
-for (const o of [body, ...fur]) o.traverse((m) => { for (const t of m.isMesh ? [m.material].flat() : []) t.onBeforeCompile = shadeCrease; });
+const creased = (o) => o.traverse((m) => { for (const t of m.isMesh ? [m.material].flat() : []) t.onBeforeCompile = shadeCrease; });
+[body, ...fur].forEach(creased);
 const flag = buildFlag();
 flag.applyMatrix4(flagMatrix());
 flag.castShadow = false; flag.visible = false;
@@ -193,7 +198,47 @@ buttons('#faces', Object.keys(FACES), (n) => { expression = FACES[n]; move(); },
 buttons('#moves', Object.keys(MOVES), move, still ? '静止' : '待機');
 move(still ? '静止' : '待機');
 $('#spin').onchange = (e) => { controls.autoRotate = e.target.checked; };
-$('#fur').onchange = (e) => { for (const f of fur) f.visible = e.target.checked; };
+// 毛の長さ。体・顔・骨・動きはどちらも同じなので、毛だけを読み込み、いまの骨につなぎ替える(姿勢や表情は途切れない)
+const COATS = { 短い: fur, 長い: null };
+let coat = '短い';
+const dress = () => { for (const [n, parts] of Object.entries(COATS)) for (const f of parts ?? []) f.visible = n === coat && $('#fur').checked; };
+async function longFur() {
+  const { scene: other } = await new GLTFLoader().parseAsync(await download(window.FLUFFY_URL), '');
+  const parts = ['Fur', 'Fur_Under', 'Fur_Long', 'Fur_Ruff'].map((n) => other.getObjectByName(n));
+  for (const o of parts) {
+    creased(o);
+    o.traverse((m) => { if (m.isSkinnedMesh) { m.frustumCulled = false; m.receiveShadow = true; m.bind(body.skeleton, m.bindMatrix); } });
+    o.visible = false;
+    model.add(o);
+  }
+  return parts;
+}
+let loading;
+async function wear(name) {
+  if (!COATS[name]) {
+    $('#coat-note').textContent = '長い毛を読み込んでいます（約72MB）';
+    try { COATS[name] = await (loading ??= longFur()); $('#coat-note').textContent = ''; } catch (e) {
+      loading = null; $('#coat-note').textContent = '読み込めませんでした。もう一度「長い」を押してください'; console.warn(e);
+      return false;
+    }
+  }
+  return true;
+}
+let wanted = coat;
+async function chooseCoat(name) {
+  wanted = name;
+  const ok = await wear(name);
+  if (wanted !== name) return; // 読み込み中に選び直した
+  if (ok && coat !== name) {
+    coat = name; dress();
+    const next = name === '長い' ? 1.17 : 1, lift = next > 1 ? 0.03 : -0.03;
+    camera.position.sub(controls.target).multiplyScalar(next / roomy).add(controls.target); // 向きはそのまま、距離だけ変える
+    camera.position.y += lift; controls.target.y += lift; roomy = next;
+  }
+  for (const b of $('#coats').children) b.setAttribute('aria-pressed', b.textContent === coat);
+}
+if (window.FLUFFY_URL) { $('#coat').hidden = false; buttons('#coats', Object.keys(COATS), chooseCoat, coat); }
+$('#fur').onchange = dress;
 $('#wire').onchange = (e) => { for (const m of [body, skin, face]) m.material.wireframe = e.target.checked; };
 $('#bones').onchange = (e) => { helper.visible = e.target.checked; };
 

@@ -11,9 +11,9 @@ const page = (model) => fs.readFileSync('src/viewer.html', 'utf8').replace('__MO
 
 if (process.argv.includes('--site')) {
   fs.mkdirSync('site', { recursive: true });
-  const version = createHash('sha256').update(fs.readFileSync('dist/jolly.glb')).digest('hex').slice(0, 10); // モデルが変わったら、ブラウザに残った古いデータを使わせない
-  fs.writeFileSync('site/index.html', page(`window.MODEL_URL="jolly.glb?v=${version}"`));
-  for (const f of ['jolly.glb', 'jolly-lite.glb', 'flag.glb']) fs.copyFileSync(`dist/${f}`, `site/${f}`);
+  const url = (f) => `${f}?v=${createHash('sha256').update(fs.readFileSync(`dist/${f}`)).digest('hex').slice(0, 10)}`; // モデルが変わったら、ブラウザに残った古いデータを使わせない
+  fs.writeFileSync('site/index.html', page(`window.MODEL_URL="${url('jolly.glb')}";window.FLUFFY_URL="${url('jolly-fluffy.glb')}"`));
+  for (const f of ['jolly.glb', 'jolly-fluffy.glb', 'jolly-lite.glb', 'flag.glb']) fs.copyFileSync(`dist/${f}`, `site/${f}`);
   console.log('site/index.html');
 } else {
   const html = page(`window.MODEL="${fs.readFileSync('dist/jolly.glb').toString('base64')}"`);
