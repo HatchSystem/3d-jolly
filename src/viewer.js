@@ -9,7 +9,7 @@ const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
 const renderer = new THREE.WebGLRenderer({ canvas: $('canvas'), antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.toneMapping = THREE.NoToneMapping;
+renderer.toneMapping = THREE.LinearToneMapping;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
@@ -70,7 +70,7 @@ function shade(x, rx, ry, stops) {
 }
 shade(0, 110, 72, [[0, 0.17], [0.5, 0.1], [1, 0]]);
 for (const x of [-46, 46]) shade(x, 39, 56, [[0, 0.6], [0.86, 0.55], [1, 0]]); // 足のすぐ下だけ、細く濃い
-const contact = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(blob), transparent: true, depthWrite: false }));
+const contact = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(blob), transparent: true, depthWrite: false, toneMapped: false }));
 contact.onBeforeRender = () => { contact.material.opacity = Math.max(0.2, 1 - 9 * part('Root').position.y); }; // 跳んでいる間は薄くする
 contact.rotation.x = -Math.PI / 2; contact.position.y = 0.002;
 scene.add(contact);
@@ -112,7 +112,7 @@ const gltf = await modelBytes().then((b) => new GLTFLoader().parseAsync(b, '')).
 });
 const model = gltf.scene;
 const part = (n) => model.getObjectByName(n);
-const fur = [part('Fur'), part('Fur_Under')], body = part('Body'), skin = part('Face_Skin'), face = part('Face_Features');
+const fur = [part('Fur'), part('Fur_Under')], body = part('Body'), skin = part('Face_Skin'), face = part('Face_Features'), blush = part('Face_Blush');
 model.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.receiveShadow = true; } });
 body.castShadow = true; skin.castShadow = true;
 
@@ -131,7 +131,17 @@ const CREASE = [
 ];
 const crease = { gapMap: { value: gapMap }, toRest: { value: new THREE.Matrix4() }, crease: { value: CREASE.map((c) => new THREE.Color(...c)) } };
 const chest = body.skeleton.bones.findIndex((b) => b.name === 'Chest'), restChest = body.skeleton.boneInverses[chest].clone().invert();
-scene.onBeforeRender = (_, __, cam) => crease.toRest.value.copy(body.skeleton.bones[chest].matrixWorld).invert().premultiply(restChest).multiply(cam.matrixWorld);
+// 設定シートはどの向きもほぼ同じ明るさで写っている。正面に当てはめた光のままだと左右で明るさが変わるので、見る向きに応じて露出を補う [向き, 倍率]
+const EXPOSURE = [[-180, 0.97], [-90, 1.13], [-30, 1.13], [0, 1], [30, 0.95], [90, 0.885], [180, 0.97]];
+function exposure({ position: { x, z } }) {
+  const a = THREE.MathUtils.radToDeg(Math.atan2(x, z)), i = Math.max(1, EXPOSURE.findIndex(([b]) => a <= b)), [[a0, e0], [a1, e1]] = [EXPOSURE[i - 1], EXPOSURE[i]];
+  return THREE.MathUtils.lerp(e0, e1, THREE.MathUtils.smoothstep(a, a0, a1));
+}
+scene.onBeforeRender = (_, __, cam) => {
+  crease.toRest.value.copy(body.skeleton.bones[chest].matrixWorld).invert().premultiply(restChest).multiply(cam.matrixWorld);
+  renderer.toneMappingExposure = exposure(cam);
+  face.morphTargetInfluences.forEach((v, i) => { blush.morphTargetInfluences[i] = v; });
+};
 const armBones = body.skeleton.bones.map((b) => (/Arm|Hand/.test(b.name) ? 1 : 0));
 function shadeCrease(shader) {
   Object.assign(shader.uniforms, crease);

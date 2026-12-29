@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { body, parts, normal, openingDistance, armCenterX, armFree, armCrease, armSlit, SLIT_TOP, thumbCrease, faceRadius, hem, clamp, lerp, smooth, px } from './shape.js';
 import { surfaceNets } from './mesher.js';
 import { createBones, createClips, weights, JOINTS } from './rig.js';
-import { faceSkin, faceFeatures, EXPRESSIONS } from './face.js';
+import { faceSkin, faceFeatures, faceBlush, EXPRESSIONS } from './face.js';
 import { FUR_TILE } from './furtexture.js';
 import { tone as toneAt } from './tone.js';
 
@@ -30,8 +30,9 @@ function occlusion(x, y, z, n) {
   const rim = z > 0 && y > 0.5 ? Math.exp(-((Math.max(0, openingDistance(x, y)) / 0.03) ** 2)) : 0; // 切り抜きのふちに黒ずんだ線を出さない
   const deep = 1 + 0.5 * (1 - smooth(0.12, 0.185, y)); // 足はお腹の真下で、上からの光がほとんど届かない
   const paint = toneAt(x, y, z);
-  return SHADE.map((k, q) => paint[q] * lerp(trunk, 1, rim) ** (k * deep * (1 - arm)) * (arm > 0 ? _open(1, 0.09, x, y, z, n) ** (k * ARM_SHADE * arm) : 1) * (1 - chin) * (1 + 0.1 * arm)); // 正本の腕は、胴より少し明るい
+  return SHADE.map((k, q) => paint[q] * lerp(trunk, 1, rim) ** (k * deep * (1 - arm)) * (arm > 0 ? _open(1, 0.09, x, y, z, n) ** (k * ARM_SHADE * arm) : 1) * (1 - chin) * (1 + 0.1 * arm) * (1 - THUMB_SHADE[q] * thumbCrease(x, y, z))); // 正本の腕は、胴より少し明るい
 }
+const THUMB_SHADE = [0.27, 0.33, 0.4];
 function openness() {
   const lo = [-0.47, -0.03, -0.36], h = 0.0125, nx = 77, ny = 86, nz = 66;
   const grid = [new Float32Array(nx * ny * nz), new Float32Array(nx * ny * nz)]; // [胴と足, 腕も含む全身]
@@ -160,7 +161,7 @@ function tuftSeed(p, n, flow, out) {
   }
   return [(id * 31337) % 1, Math.min(1, out.length() / (0.55 * TUFT))];
 }
-const WAVE = 0.9;
+const WAVE = 0.9, HAND_FUR = 0.6;
 let _near = 0; // 直前の comb() で求めた「顔の切り抜きへの近さ」(0..1)
 const _out = new THREE.Vector3();
 
@@ -180,6 +181,7 @@ function comb(p, n, flow) {
   }
   let scale = lerp(0.55, 1, smooth(0.0, 0.07, p.y)); // 足もとは短く
   scale *= 1 - 0.65 * soleness(n, p.y); // 足裏は床に沈まないよう短く
+  if (Math.abs(p.x) > 0.27) scale *= lerp(HAND_FUR, 1, smooth(0.2, 0.3, p.y)); // 手先は短い毛で丸く見せ、親指の線を埋もれさせない
   _near = 0;
   if (p.z > 0 && p.y > 0.5) { // 顔のまわりは外向きに、短く
     const near = Math.exp(-Math.max(0, openingDistance(p.x, p.y)) / 0.022);
@@ -189,7 +191,7 @@ function comb(p, n, flow) {
   }
   if (p.z > 0) flow.lerp(_out.set(p.x, p.y - 0.73, 0).normalize(), 0.85 * smooth(0.4, 0.5, p.y) * (1 - smooth(0.53, 0.61, p.y)) * (1 - _near)); // 胸の毛は顔から放射状に外へ開く(あごのすぐ下は真下へ落ちる)
   flow.x -= 0.16 * n.x * (1 - smooth(0.36, 0.46, p.y)) * smooth(0.18, 0.24, p.y); // お腹の毛は面に沿って外へ開かず、ほぼ真下へ落ちる
-  scale *= 1 - Math.max(0.65 * thumbCrease(p.x, p.y, p.z), 0.3 * armCrease(p.x, p.y, p.z)); // くぼみの毛は短くして、明るい毛先が線にならないようにする
+  scale *= 1 - Math.max(0.8 * thumbCrease(p.x, p.y, p.z), 0.3 * armCrease(p.x, p.y, p.z)); // くぼみの毛は短くして、明るい毛先が線にならないようにする
   flow.addScaledVector(n, -flow.dot(n)).normalize();
   // 毛束がうねって重なるよう、流れをゆるく左右に振る(設定シートの毛の拡大図)。顔のきわと足裏はそろえたまま
   const wave = WAVE * (noise(p.x * 34, p.y * 26, p.z * 34) + 0.6 * noise(p.x * 75 + 9, p.y * 60, p.z * 75)) * (1 - _near) * smooth(0.02, 0.08, p.y);
@@ -381,6 +383,7 @@ export function buildCharacter({ fur = 240000, step = 0.0078 } = {}) {
   add('Face_Skin', faceSkin(origin), new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 1, specularIntensity: 0 })); // スエード調。反射をなくし、きめは模様の画像(suedeTexture)で出す
   const features = add('Face_Features', faceFeatures(origin), new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 1, specularIntensity: 0 })); // 目のつやは形で描いてある。部屋の映り込みが足されると黒が浅くなる
   features.updateMorphTargets();
+  add('Face_Blush', faceBlush(origin), new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 1, specularIntensity: 0, transparent: true, depthWrite: false })).updateMorphTargets();
   const names = Object.keys(EXPRESSIONS);
   return { group, clips: createClips(names.length, names.indexOf('Blink')) };
 }

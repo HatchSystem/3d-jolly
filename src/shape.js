@@ -96,6 +96,8 @@ function crown(x, y, zc) {
   return ((rho ** p + dy ** p) ** (1 / p) - 1) * 0.26 - 0.06 * smooth(CROWN.y + 0.12, CROWN.y, y) - 2 * smooth(CROWN.y, CROWN.y - 0.2, y); // 首に段がつかないよう、裾でゆっくり効きを抜く
 }
 function torso(x, y, z) {
+  // 顔は横へ行くほど後ろへ回り込む(設定シートの横)。正面の輪郭と、真ん中の出っぱりは変えない
+  if (z > 0) z *= 1 + WRAP * (1 - Math.exp(-((x / 0.16) ** 2))) * smooth(0.56, 0.68, y) * (1 - smooth(0.88, 0.98, y));
   // 前と後ろで厚みを変える。境目(真横)は目立たないよう、なだらかにつなぐ
   const thick = lerp(depthAt(y, 2), depthAt(y, 1), smooth(-0.05, 0.05, z)) / halfWidth(y);
   // 上から見た断面。体は円に近く、頭は横と後ろが角の丸い四角に近い
@@ -106,6 +108,7 @@ function torso(x, y, z) {
   return smax(d, crown(x, y, z), 0.02);
 }
 
+const WRAP = 0.2;
 const LEG_X = px(63);
 function leg(x, y, z) {
   // つま先は前へ丸くふくらませ、足裏のふちは前後で少し浮かせて丸める(歩く正本)。横幅は正面の輪郭になるので変えない
@@ -138,9 +141,9 @@ function tube(points, sub = 9) {
 }
 const A = (ox, y, r, z = 0) => [px(ox), Y(y), px(r), z];
 const AZ = [-0.022, -0.028, -0.036, -0.04, -0.036, -0.028, -0.024]; // 横から見た腕は、体の中心より少し後ろに下がる
-const ARM = tube([A(108, 234, 20, AZ[0]), A(122.5, 258, 25.5, AZ[1]), A(146, 305, 32, AZ[2]), A(163, 350, 36.5, AZ[3]), A(170, 390, 37, AZ[4]), A(176.5, 411, 31, AZ[5]), A(177, 426, 24.5, AZ[6])]);
+const ARM = tube([A(108, 234, 20, AZ[0]), A(122.5, 258, 25.5, AZ[1]), A(146, 305, 32, AZ[2]), A(163, 350, 36.5, AZ[3]), A(170, 390, 37, AZ[4]), A(177, 410, 32.5, AZ[5]), A(177, 424, 29.5, AZ[6])]);
 // 親指は手の内側の前寄りにつき、先が指の上にかぶさる。その下の線(CREASE)が手のくびれになる
-const THUMB = [A(159, 390, 15, 0.002), A(163, 411, 13, 0.008)];
+const THUMB = [A(159, 390, 16, 0.006), A(163, 410, 14.5, 0.014)];
 const CREASE = [[153, 425.5], [163, 424.5], [170, 421.5], [175, 416]].map(([ox, y]) => [px(ox), Y(y)]);
 /** 親指の下のくびれへの近さ(0..1)。ここは溝を掘り、毛を短く暗くする */
 export function thumbCrease(x, y, z) {
@@ -159,7 +162,7 @@ const ARM_DEPTH = 1.3; // 設定シートの横向きでは、腕は幅より前
 function arm(x, y, z) {
   let d = 1e9;
   for (let i = 0; i < ARM.length - 1; i++) d = Math.min(d, cone(x, y, z, ARM[i], ARM[i + 1], ARM_DEPTH));
-  return smin(d, cone(x, y, z, THUMB[0], THUMB[1], ARM_DEPTH), 0.006) + 0.012 * thumbCrease(x, y, z);
+  return smin(d, cone(x, y, z, THUMB[0], THUMB[1], ARM_DEPTH), 0.006) + 0.018 * thumbCrease(x, y, z);
 }
 export function armCenterX(y) {
   for (let i = 0; i < ARM.length - 1; i++) {

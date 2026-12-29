@@ -5,6 +5,7 @@ import { NAP_MEAN } from './furtexture.js';
 
 const srgb = (r, g, b) => new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
 
+const FLAT = 0.75;
 // ---- 肌(ほほ・ふちの陰影は頂点カラー) ----------------------------------------
 export function faceSkin(origin) {
   // 環は、細い線を描くふちの近くだけ細かくする
@@ -49,8 +50,11 @@ export function faceSkin(origin) {
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
+  // 横へ回り込む分の陰は、正本の正面にはないので弱める
+  const N = g.attributes.normal.array;
+  for (let i = 0; i < N.length; i += 3) { const l = Math.hypot(N[i] * FLAT, N[i + 1], N[i + 2]); N[i] *= FLAT / l; N[i + 1] /= l; N[i + 2] /= l; }
   // ふちの丸みは光の向きで線の濃さを変えてしまうので、法線は丸めの手前の環からもらう
-  const N = g.attributes.normal.array, from = RINGS.findIndex((r) => r > 0.92);
+  const from = RINGS.findIndex((r) => r > 0.92);
   for (let r = from + 1; r < rings; r++) for (let q = 0; q < seg * 3; q++) N[(1 + r * seg) * 3 + q] = N[(1 + from * seg) * 3 + q];
   return g;
 }
@@ -97,6 +101,30 @@ export const EXPRESSIONS = {
   Wink: { eyeL: arc(ER, -6), shineL: noShine.shineL },
   Blink: { ...both((x) => arc(x, 3)), ...noShine },
 };
+
+// ほほの赤みが増す表情と、薄い赤を重ねる枚数(設定シートの赤みを実測)
+const BLUSH = { Smile: 2, BigGrin: 1, Serious: 3, Surprised: 1, Shy: 5, Sad: 1, Cry: 2 }, BLUSH_R = 33;
+/** ほほの赤み。頂点カラーは表情で変えられないソフトが多いので、薄い赤の円を重ね、表情の変形で1点から広げる */
+export function faceBlush(origin) {
+  const rings = 8, seg = 28, layers = Math.max(...Object.values(BLUSH)), base = [], open = [], nor = [], col = [], idx = [], c = srgb(236, 92, 84), e = 0.002;
+  const at = (x, y, up) => [x - origin.x, y - origin.y, faceZ(x, y) + up - origin.z];
+  for (let L = 0; L < layers; L++) for (const cx of [225.8, 329.8]) {
+    const o = base.length / 3, mx = FX(cx), my = FY(167), up = 0.0012 + 0.0002 * L;
+    for (let r = 0; r <= rings; r++) for (let s = 0; s < seg; s++) {
+      const a = (s / seg) * Math.PI * 2, k = r / rings, x = mx + fpx(BLUSH_R) * k * Math.cos(a), y = my + fpx(BLUSH_R) * k * Math.sin(a);
+      base.push(...at(mx, my, up)); open.push(...at(x, y, up));
+      nor.push(...new THREE.Vector3(faceZ(x - e, y) - faceZ(x + e, y), faceZ(x, y - e) - faceZ(x, y + e), 2 * e).normalize());
+      col.push(c.r, c.g, c.b, 0.105 * (1 - k * k) ** 2);
+      if (r < rings) { const n = (s + 1) % seg, p = o + r * seg; idx.push(p + s, p + seg + s, p + seg + n, p + s, p + seg + n, p + n); }
+    }
+  }
+  const g = new THREE.BufferGeometry(), per = base.length / layers;
+  for (const [n, v, size] of [['position', base, 3], ['normal', nor, 3], ['color', col, 4]]) g.setAttribute(n, new THREE.Float32BufferAttribute(v, size));
+  g.setIndex(idx);
+  g.morphTargetsRelative = true;
+  g.morphAttributes.position = Object.keys(EXPRESSIONS).map((name) => Object.assign(new THREE.Float32BufferAttribute(base.map((b, i) => (i < per * (BLUSH[name] ?? 0) ? open[i] - b : 0)), 3), { name }));
+  return g;
+}
 
 const COLORS = {
   eye: srgb(11, 11, 11), shine: srgb(190, 188, 184), mouth: srgb(24, 15, 11), teeth: srgb(240, 236, 228), tongue: srgb(226, 120, 104),
