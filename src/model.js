@@ -5,7 +5,6 @@ import { createBones, createClips, weights, JOINTS } from './rig.js';
 import { faceSkin, faceFeatures, EXPRESSIONS } from './face.js';
 import { FUR_TILE } from './furtexture.js';
 import { tone as toneAt } from './tone.js';
-import { buildLong } from './longfur.js';
 
 const SOLE_DEPTH = 0.0025; // 足裏の地肌を浮かせ、短い毛が床との間に収まるようにする
 const furDepth = (y) => lerp(SOLE_DEPTH, FUR_DEPTH, smooth(0, 0.03, y));
@@ -149,9 +148,9 @@ function noise(x, y, z) {
 // 毛の房のむら。毛流れに沿ってやや縦長の、不ぞろいなかたまり(-1.6..1.6 程度)
 const tuft = (x, y, z) => 0.55 * noise(x * 110, y * 60, z * 110) + 1.7 * noise(x * 210 + 7, y * 100 + 3, z * 210 + 5);
 // 毛束。いちばん近い束の種を、毛流れの方向にはゆるく測って選ぶ。毛先を種の筋へ寄せると、先のすぼまった縦長の束が重なって並ぶ
-const CLUMP = 0.015, TUFT = CLUMP, TUFT_LONG = 1.7;
+const TUFT = 0.015, TUFT_LONG = 1.7;
 /** 束の筋までの横のずれを out に入れ、[束の乱数, 筋からの離れ具合 0..1] を返す */
-function tuftSeed(p, n, flow, out, TUFT = CLUMP) {
+function tuftSeed(p, n, flow, out) {
   const i0 = Math.floor(p.x / TUFT), j0 = Math.floor(p.y / TUFT), k0 = Math.floor(p.z / TUFT);
   let best = 1e9, id = 0;
   for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (let k = k0 - 1; k <= k0 + 1; k++) {
@@ -342,7 +341,7 @@ const pile = (name, extra) => new THREE.MeshPhysicalMaterial({ name, vertexColor
 // 層が上がるほどしきい値を上げ、毛を先細りにする(模様は書き出し時に埋め込む)
 const shellPile = (L) => pile(`FurShell_${L + 1}`, { alphaTest: 0.06 + 0.86 * (L / (SHELLS - 1)) ** 1.15 });
 
-export function buildCharacter({ fur = 240000, step = 0.0078, long = 0, ruff = 0 } = {}) {
+export function buildCharacter({ fur = 240000, step = 0.0078 } = {}) {
   // 脇の下では毛が押しつぶされるので、地肌を引っこめずに腕と胴を密着させる
   const f = fur ? (x, y, z) => body(x, y, z) + furDepth(y) * (1 - 0.85 * smooth(0.215, 0.27, y) * armCrease(x, y, z)) * (1 - 0.66 * hem(x, y, z)) : (x, y, z) => body(x, y, z);
   const split = (half, sink = 0) => (x, y, z) => Math.max(f(x, y, z) + sink * hem(x, y, z), armSlit(x, y, z, half));
@@ -369,9 +368,6 @@ export function buildCharacter({ fur = 240000, step = 0.0078, long = 0, ruff = 0
     group.add(under);
     under.bind(skeleton, new THREE.Matrix4());
     skinned('Fur', buildStrands(base, fur, SHELL_HEIGHT * ROOT), pile('Fur'));
-    const tools = { comb, tuftSeed, noise, rnd: mulberry(20261229) };
-    if (long) skinned('Fur_Long', buildLong(base, long, 'coat', tools), pile('Fur_Long'));
-    if (ruff) skinned('Fur_Ruff', buildLong(base, ruff, 'ruff', tools), pile('Fur_Ruff'));
   }
 
   const head = bones.find((b) => b.name === 'Head');
