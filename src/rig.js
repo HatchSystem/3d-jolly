@@ -186,23 +186,24 @@ export function createClips(morphCount, blinkIndex) {
   }, {}, 30);
 
   // 表情に合わせる身ぶり(設定シートの表情の絵)。手がほほや口元に触れ、顔や体にめり込まない角度を計算で探した値。
-  // 腕が短いので、肩を少し前へ出し、口元に手をやるときは上半身を手の側から前へひねる
+  // 手はひじを下にして、下から上へ添える。腕が短いので、肩とひじを少し前へ出し、口元に手をやるときは上半身を手の側から前へひねる
+  const PALM = 1.12; // 顔に添えた手は、正本では下ろした手より大きく丸い
   const flip = (v, m) => v.map((a, i) => (i ? m * a : a)), shift = ([x, y, z], m) => [m * x, y, z];
-  const gesture = (name, { head, spine = 0, twist = 0, grow = 1, arm, fore, hand, slide, hands = [] }) => {
+  const gesture = (name, { head, spine = 0, twist = 0, grow = 1, arm, fore, hand, slide, elbow, hands = [] }) => {
     const rot = { Head: (t) => [head[0] + 0.012 * sin(t, 1, 0.1), head[1], head[2] + 0.012 * sin(t, 1, 0.25)], Spine: () => [spine, twist / 2, 0], Chest: () => [0, twist / 2, 0] }, pos = {}, scale = { Spine: breathe };
     for (const m of [1, -1]) {
       const s = m > 0 ? 'L' : 'R';
       if (!hands.includes(s)) { rot[`Arm_${s}`] = (t) => [0, 0, m * (0.03 + 0.03 * sin(t, 1, -0.1))]; continue; }
       rot[`Arm_${s}`] = (t) => { const a = flip(arm, m); return [a[0] + 0.012 * sin(t), a[1], a[2]]; };
-      rot[`ForeArm_${s}`] = () => flip(fore, m); rot[`Hand_${s}`] = () => flip(hand, m); pos[`Arm_${s}`] = () => shift(slide, m); scale[`Arm_${s}`] = () => [grow, grow, grow];
+      rot[`ForeArm_${s}`] = () => flip(fore, m); rot[`Hand_${s}`] = () => flip(hand, m); pos[`Arm_${s}`] = () => shift(slide, m); pos[`ForeArm_${s}`] = () => shift(elbow, m); scale[`Arm_${s}`] = () => [grow, grow, grow]; scale[`Hand_${s}`] = () => [PALM, PALM, PALM];
     }
     return clip(name, 4, rot, pos, scale);
   };
   const gestures = [
-    gesture('PoseSurprised', { head: [0, 0, 0], hands: ['L', 'R'], grow: 1.05, arm: [-1.866, 0.184, -0.427], fore: [0.595, 0.652, -1.208], hand: [-0.055, -0.008, -0.409], slide: [0.045, 0.046, 0.047] }),
+    gesture('PoseSurprised', { head: [0, 0, 0], hands: ['L', 'R'], grow: 1.1, arm: [-1.477, 0.056, -0.461], fore: [0.264, 0.644, -1.444], hand: [-0.198, -0.157, -0.179], slide: [0.046, 0.039, 0.046], elbow: [0.008, -0.05, 0.008] }),
     gesture('PoseShy', { head: [0.1, 0, 0.06] }),
-    gesture('PoseThinking', { head: [0.05, -0.3, 0.2], hands: ['R'], twist: 0.36, grow: 1.09, arm: [-1.547, 0.147, -0.342], fore: [0.614, 0.674, -1.36], hand: [-0.136, -0.053, -0.252], slide: [0.046, 0.034, 0.047] }),
-    gesture('PoseSlightlySad', { head: [0.06, 0.3, 0], hands: ['L'], twist: -0.36, grow: 1.09, arm: [-1.627, 0.304, -0.315], fore: [0.806, 0.579, -1.337], hand: [-0.154, -0.277, -0.261], slide: [0.046, 0.033, 0.046] }),
+    gesture('PoseThinking', { head: [0.05, -0.3, 0.2], hands: ['R'], twist: 0.36, grow: 1.12, arm: [-1.306, -0.09, -0.413], fore: [0.168, 0.695, -1.55], hand: [-0.319, -0.396, -0.073], slide: [0.046, 0.007, 0.046], elbow: [0.03, -0.041, 0.009] }),
+    gesture('PoseSlightlySad', { head: [0.06, 0.3, 0], hands: ['L'], twist: -0.36, grow: 1.12, arm: [-1.272, -0.1, -0.417], fore: [0.081, 0.763, -1.494], hand: [-0.345, -0.37, -0.119], slide: [0.046, 0.01, 0.046], elbow: [0.031, -0.04, 0.008] }),
     gesture('PoseSad', { head: [0.2, 0, 0], spine: 0.04 }),
   ];
 
