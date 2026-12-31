@@ -9,7 +9,7 @@
 | `dist/jolly.glb` | 完全版。細かい下毛の層に、極細の上毛を24万本植えたもの（約91万三角形） |
 | `dist/jolly-lite.glb` | 軽量版。毛なし（約12万三角形）。ゲームやWeb、ARなど |
 | `dist/flag.glb` | 小道具の旗 |
-| `dist/viewer.html` | ダブルクリックで開くビューア（完全版を内蔵）。50MBを超えるためリポジトリには含めていません。`npm install` のあと `npm run viewer` で作れます |
+| `dist/viewer.html` | ダブルクリックで開くビューア（完全版を内蔵、約10MB）。作り直せるのでリポジトリには含めていません。`npm install` のあと `npm run viewer` で作れます |
 
 キャラクターのGLBには、どれも同じものが入っています。
 
@@ -35,6 +35,8 @@ npm start      # http://localhost:5178
 ## 公開ページ
 
 `main` にプッシュすると、GitHub Actions が `npm run site` でビューアを作り、GitHub Pages に公開します。
+
+ビューアには、`jolly.glb` を約7MBに詰めたもの（`site/jolly.bin`）を渡し、ブラウザの中でGLBに戻します。詰めるのは `scripts/pack.mjs`、戻すのは `src/unpack.js` です。位置は身長の約6万分の1に丸めるので、見た目は変わりません。
 
 プルリクエストは受け付けていません。
 

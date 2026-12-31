@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildFlag } from './props.js';
+import { unpack } from './unpack.js';
 import { flagMatrix } from './rig.js';
 import { parts } from './shape.js';
 
@@ -95,16 +96,27 @@ new ResizeObserver(() => {
   if (before !== camera.aspect) view('正面');
 }).observe(stage);
 
-// 単一HTML版はGLBを埋め込み(MODEL)、Web公開版は隣のファイルを読み込む(MODEL_URL)
+// 単一HTML版は詰めたモデルを埋め込み(MODEL)、Web公開版は隣のファイルを読み込む(MODEL_URL)
 async function modelBytes() {
+  let packed;
   if (window.MODEL) {
-    const bytes = Uint8Array.from(atob(window.MODEL), (c) => c.charCodeAt(0));
+    packed = new Blob([Uint8Array.from(atob(window.MODEL), (c) => c.charCodeAt(0))]).stream();
     delete window.MODEL;
-    return bytes.buffer;
+  } else {
+    const small = typeof DecompressionStream !== 'undefined', url = small ? window.MODEL_URL : 'jolly.glb'; // 展開できない古いブラウザには、詰めていないGLBを渡す
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`${url}: ${response.status}`);
+    if (!small) return response.arrayBuffer();
+    let got = 0;
+    packed = response.body.pipeThrough(new TransformStream({
+      transform(chunk, to) {
+        got += chunk.length;
+        $('#loading').textContent = `モデルを読み込んでいます ${Math.min(100, Math.round((100 * got) / window.MODEL_SIZE))}%`;
+        to.enqueue(chunk);
+      },
+    }));
   }
-  const response = await fetch(window.MODEL_URL);
-  if (!response.ok) throw new Error(`${window.MODEL_URL}: ${response.status}`);
-  return response.arrayBuffer();
+  return unpack(await new Response(packed.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 }
 const gltf = await modelBytes().then((b) => new GLTFLoader().parseAsync(b, '')).catch((e) => {
   $('#loading').textContent = 'モデルを読み込めませんでした。ページを再読み込みしてください';
