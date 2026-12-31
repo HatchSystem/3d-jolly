@@ -265,7 +265,7 @@ function buildShells(f, step, layers, height, fs = f) {
 }
 
 // うぶ毛の割合 / 寝た毛の浮き / 束の丸み / 束の筋と谷の濃淡 / 根元の高さ(下毛の厚みに対して) / 根元の暗さ
-const FUZZ = 0.72, LIFT = 0.18, ROUND = 0.6, TONE = 0.42, ROOT = 0.75, VALLEY = 0.1;
+const FUZZ = 0.8, LIFT = 0.18, ROUND = 0.6, TONE = 0.42, ROOT = 0.75, VALLEY = 0.1;
 /** 上毛。裏から見ても法線が反転しないよう、表裏の三角形を両方持つ。lift は下毛に埋もれないための根元の高さ */
 function buildStrands({ P, N, ao, index }, count, lift) {
   const rnd = mulberry(20261225), tris = index.length / 3, cdf = new Float64Array(tris);
@@ -295,8 +295,8 @@ function buildStrands({ P, N, ao, index }, count, lift) {
     const scale = comb(p, n, flow), sk = weights(p.x, p.y, p.z), calm = 1 - _near, fuzz = rnd() < FUZZ;
     const [tl, off] = tuftSeed(p, n, flow, cc), lock = tuft(p.x, p.y, p.z) / 1.6;
     // 1画素より細い毛は、動かすと明滅する。寝た毛は太めに、1本の中の色差は小さくして抑える
-    // うぶ毛は短い毛ほど多く、長い毛ほどまばらにして、輪郭をふんわり消す
-    const len = fuzz ? (0.0075 + Math.min(0.013, -0.0055 * Math.log(1 - rnd()))) * scale * lerp(0.82, 1, smooth(0.1, 0.22, p.y)) : 0.0165 * lerp(0.75, 1.2, rnd()) * (1 + 0.15 * lock) * lerp(0.88, 1.12, tl) * scale;
+    // うぶ毛は長さをばらけさせ、輪郭をふんわり消す
+    const len = fuzz ? (0.006 + Math.min(0.018, -0.02 * Math.log(1 - rnd()))) * scale * lerp(0.82, 1, smooth(0.1, 0.22, p.y)) : 0.0165 * lerp(0.75, 1.2, rnd()) * (1 + 0.15 * lock) * lerp(0.88, 1.12, tl) * scale;
     if (fuzz) dir.copy(n).multiplyScalar(lerp(0.5, 1.05, rnd())).addScaledVector(flow, 0.75); else dir.copy(n).multiplyScalar(LIFT * lerp(0.5, 1.5, rnd())).addScaledVector(flow, 0.95);
     const loose = fuzz ? 0.36 : 0.16;
     dir.x += (rnd() - 0.5) * loose; dir.y += (rnd() - 0.5) * loose; dir.z += (rnd() - 0.5) * loose;
@@ -304,7 +304,7 @@ function buildStrands({ P, N, ao, index }, count, lift) {
     p.addScaledVector(n, lift * scale * lerp(0.5, 0.9, rnd()));
     r.copy(p).addScaledVector(dir, len);
     if (!fuzz) r.addScaledVector(cc, 0.8 * calm); // 毛先を束の筋へ寄せる
-    side.crossVectors(dir, n).normalize().applyAxisAngle(dir, (rnd() - 0.5) * 1.8).multiplyScalar((fuzz ? 0.00045 : 0.0014) * lerp(0.7, 1.3, rnd()));
+    side.crossVectors(dir, n).normalize().applyAxisAngle(dir, (rnd() - 0.5) * 1.8).multiplyScalar((fuzz ? 0.0008 : 0.0014) * lerp(0.7, 1.3, rnd()));
     const floor = 0.0006 + 0.0002 * (s % 8); // 床で寝た毛どうしが同じ高さに重ならないようにする
     r.y = Math.max(r.y, floor); p.y = Math.max(p.y, floor);
 
@@ -321,7 +321,8 @@ function buildStrands({ P, N, ao, index }, count, lift) {
       c.copy(FUR_ROOT).lerp(FUR_TIP, fuzz ? 0.9 : lerp(0.8, 1, t)).multiplyScalar(v0 * (t ? 1 : 1 - VALLEY * depth));
       multiply(c, HEM_SHADE, rimness(p.x, p.y, p.z) ** 2);
       multiply(c, SOLE_SHADE, sole);
-      col.set([c.r * shade[0], c.g * shade[1], c.b * shade[2], 1].map((x) => Math.round(clamp(x) * 255)), s * 12 + 4 * k);
+      // 毛先へ向けて透かす。アルファを見ない表示先では、これまでどおり不透明な毛になる
+      col.set([c.r * shade[0], c.g * shade[1], c.b * shade[2], 1 - t].map((x) => Math.round(clamp(x) * 255)), s * 12 + 4 * k);
     });
     for (let k = 0; k < 3; k++) { jo.set(sk.joints, s * 12 + 4 * k); we.set(sk.weights, s * 12 + 4 * k); }
     const f = s * 3;

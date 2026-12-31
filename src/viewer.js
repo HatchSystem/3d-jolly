@@ -114,6 +114,8 @@ const model = gltf.scene;
 const part = (n) => model.getObjectByName(n);
 const fur = [part('Fur'), part('Fur_Under')], body = part('Body'), skin = part('Face_Skin'), face = part('Face_Features'), blush = part('Face_Blush');
 model.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.receiveShadow = true; } });
+// 毛先の透けを、並べ替えの要らないアンチエイリアスの網点で出す。画面のアルファは書き換えない(ページの下地が透けてしまう)
+if (fur[0]) Object.assign(fur[0].material, { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
 body.castShadow = true; skin.castShadow = true;
 
 // 腕が体に触れるくぼみの陰。色として焼き込むと腕を上げたときにしみになるので、体の形(SDF)を小さな立体の表に写し、腕の毛から体までのすき間が狭いほど暗くする
