@@ -87,7 +87,7 @@ function uvFor(part, x, y, z) {
   return [0.5 + Math.atan2(ax - px(62), z) / T, y / 0.25, ox, 0, 0.2, 0.5];
 }
 
-function buildBody(f, step, tint, fs = f) {
+function buildBody(f, step, tint, fs = f, inset = 0) {
   const { position: P, index } = surfaceNets(f, [-0.47, -0.03, -0.36], [0.47, 1.03, 0.45], step);
   const n0 = P.length / 3, N = new Float32Array(P.length), ao = new Float32Array(P.length), skin = [];
   for (let i = 0; i < n0; i++) {
@@ -111,7 +111,8 @@ function buildBody(f, step, tint, fs = f) {
       let id = seen.get(key);
       if (id === undefined) {
         id = out.p.length / 3; seen.set(key, id);
-        out.p.push(P[3 * i], P[3 * i + 1], P[3 * i + 2]); out.n.push(N[3 * i], N[3 * i + 1], N[3 * i + 2]);
+        const sink = inset * smooth(0.25, 0.29, Math.abs(P[3 * i])); // ひじを深く曲げても、折り目で地肌が毛の上に出ないように腕の地肌だけ沈める
+        out.p.push(...[0, 1, 2].map((k) => P[3 * i + k] - N[3 * i + k] * sink)); out.n.push(N[3 * i], N[3 * i + 1], N[3 * i + 2]);
         out.c.push(tint.r * ao[3 * i], tint.g * ao[3 * i + 1], tint.b * ao[3 * i + 2]);
         out.uv.push(U, V); out.j.push(...skin[i].joints); out.w.push(...skin[i].weights);
       }
@@ -377,7 +378,7 @@ export function buildCharacter({ fur = 240000, step = 0.0078 } = {}) {
     m.bind(skeleton, new THREE.Matrix4());
   };
 
-  const base = buildBody(split(0.0068, fur ? 0.003 : 0), step, color(fur ? '#cbb39d' : '#e7d5c5'), fs);
+  const base = buildBody(split(0.0068, fur ? 0.003 : 0), step, color(fur ? '#cbb39d' : '#e7d5c5'), fs, fur ? 0.004 : 0);
   skinned('Body', base.geometry, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 1, sheen: fur ? 0 : 0.6, sheenRoughness: 0.6, sheenColor: color('#fff0d8') }));
   if (fur) {
     const shells = Array.from({ length: SHELLS }, (_, L) => shellPile(L));

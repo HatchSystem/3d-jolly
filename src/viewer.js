@@ -145,7 +145,9 @@ const CREASE = [
 ];
 // 輪郭のうぶ毛の色。そのままだと赤みが強く浮くので、正本のふちに合わせて白っぽく寄せる [陰の側, 明るい側]
 const RIM = [[0.89, 0.95, 1.03], [0.97, 1.015, 1.07]];
-const crease = { gapMap: { value: gapMap }, toRest: { value: new THREE.Matrix4() }, crease: { value: CREASE.map((c) => new THREE.Color(...c)) }, lifted: { value: new THREE.Vector2() }, rim: { value: RIM.map((c) => new THREE.Color(...c)) } };
+const RIM_TOP = [0.9, 0.92, 1], RIM_FOOT = [0.95, 0.94, 0.98]; // 頭のてっぺんと足では、さらに落とす
+const CAST = [1.05, 0.957, 0.87]; // 上げた腕が体に落とす影の色。部屋の光だけだと青灰色になるので、毛の中で跳ね返った光の黄みを足す
+const crease = { gapMap: { value: gapMap }, toRest: { value: new THREE.Matrix4() }, crease: { value: CREASE.map((c) => new THREE.Color(...c)) }, lifted: { value: new THREE.Vector2() }, rim: { value: [...RIM, RIM_TOP, RIM_FOOT].map((c) => new THREE.Color(...c)) }, castTint: { value: new THREE.Color(...CAST) } };
 const chest = body.skeleton.bones.findIndex((b) => b.name === 'Chest'), restChest = body.skeleton.boneInverses[chest].clone().invert();
 // 設定シートはどの向きもほぼ同じ明るさで写っている。正面に当てはめた光のままだと左右で明るさが変わるので、見る向きに応じて露出を補う [向き, 倍率]
 const EXPOSURE = [[-180, 0.97], [-90, 1.13], [-30, 1.13], [0, 1], [30, 0.95], [90, 0.885], [180, 0.97]];
@@ -169,6 +171,10 @@ function lift(side) {
 const armBones = body.skeleton.bones.map((b) => (/Arm|Hand/.test(b.name) ? 1 : 0));
 function shadeCrease(shader) {
   Object.assign(shader.uniforms, crease);
+  // 腕を深く曲げると、折り目で地肌が毛より手前に出る。地肌の奥行きだけを少し後ろへずらし、近くの毛に必ず隠れるようにする
+  if (this === body.material) shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+vec4 behind = projectionMatrix * vec4(mvPosition.xyz + normalize(mvPosition.xyz) * 0.015, 1.0);
+gl_Position.z = behind.z / behind.w * gl_Position.w;`);
   shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>
 varying float vArm;
 const float ARM[${armBones.length}] = float[](${armBones.map((t) => t.toFixed(1))});`)
@@ -176,17 +182,26 @@ const float ARM[${armBones.length}] = float[](${armBones.map((t) => t.toFixed(1)
 vArm = skinWeight.x * ARM[int(skinIndex.x)] + skinWeight.y * ARM[int(skinIndex.y)] + skinWeight.z * ARM[int(skinIndex.z)] + skinWeight.w * ARM[int(skinIndex.w)];`);
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
 varying float vArm;
-uniform sampler3D gapMap; uniform mat4 toRest; uniform vec3 crease[6]; uniform vec2 lifted; uniform vec3 rim[2];`)
+uniform sampler3D gapMap; uniform mat4 toRest; uniform vec3 crease[6]; uniform vec2 lifted; uniform vec3 rim[4]; uniform vec3 castTint;
+float castShade = 0.0;`)
+    .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getShadow( directionalShadowMap', 'castBy( UNROLLED_LOOP_INDEX, directLight.direction, geometryNormal, getShadow( directionalShadowMap').replace('vDirectionalShadowCoord[ i ] ) : 1.0;', 'vDirectionalShadowCoord[ i ] ) ) : 1.0;'))
+    .replace('#include <lights_pars_begin>', `#include <lights_pars_begin>
+float castBy(int i, vec3 l, vec3 n, float lit) { if (i == 0) castShade = (1.0 - lit) * smoothstep(0.0, 0.3, dot(l, n)); return lit; }`)
     .replace('#include <opaque_fragment>', `vec3 rest = (toRest * vec4(normal * 0.01 - vViewPosition, 1.0)).xyz;
 float near = vArm * (1.0 - smoothstep(0.0, 0.05, texture(gapMap, (rest - vec3(${LOW})) / ${SPAN.toFixed(2)}).r));
 int arm = rest.x > 0.0 ? 0 : 3;
 near *= smoothstep(-0.12, -0.02, rest.z); // 背中側から見える脇は、照り返しのないやわらかい陰だけにする
 vec3 tint = mix(mix(crease[arm], crease[arm + 1], smoothstep(0.26, 0.38, rest.y)), crease[arm + 2], smoothstep(0.38, 0.48, rest.y));
 outgoingLight *= mix(vec3(1.0), mix(tint, mix(min(tint, 1.0), vec3(1.0), 0.6), rest.x > 0.0 ? lifted.x : lifted.y), near); // 正本に合わせた明暗は腕を下ろした姿のもの。上げたら肩の明るさは消し、わきの陰は薄める
-outgoingLight *= mix(mix(rim[0], rim[1], smoothstep(0.5, 0.85, luminance(outgoingLight))), vec3(1.0), smoothstep(0.0, 0.5, dot(normal, normalize(vViewPosition))));
+outgoingLight *= mix(vec3(1.0), castTint, castShade * max(lifted.x, lifted.y) * (1.0 - vArm) * smoothstep(0.2, 0.3, rest.y));
+vec3 edge = mix(rim[0], rim[1], smoothstep(0.5, 0.85, luminance(outgoingLight)));
+edge *= mix(vec3(1.0), rim[2], smoothstep(0.84, 0.94, rest.y)) * mix(rim[3], vec3(1.0), smoothstep(0.08, 0.16, rest.y));
+edge = mix(edge, vec3(0.95, 0.96, 0.95), vArm * (rest.x > 0.0 ? lifted.x : lifted.y)); // 上げた腕の下側のふちが青白く浮かないようにする
+outgoingLight *= mix(edge, vec3(1.0), smoothstep(0.0, 0.5, dot(normal, normalize(vViewPosition))));
 #include <opaque_fragment>`);
 }
 for (const o of [body, ...fur]) o.traverse((m) => { for (const t of m.isMesh ? [m.material].flat() : []) t.onBeforeCompile = shadeCrease; });
+body.material.customProgramCacheKey = () => 'body'; // 同じ関数でも地肌だけ中身が違うので、毛と使い回さない
 const flag = buildFlag();
 flag.applyMatrix4(flagMatrix());
 flag.castShadow = false; flag.visible = false;
