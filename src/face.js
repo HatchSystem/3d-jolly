@@ -66,40 +66,36 @@ const EL = 228.8, ER = 324.2, EY = 143.5, MX = 277.5, EYE_D = 3.4;
 const eye = (x, o = {}) => ({ x, y: EY, a: 9.9, b: 10.4, c: 0, p: 2, d: EYE_D, lift: 0, tilt: 0, ...o });
 const arc = (x, c, o = {}) => eye(x, { a: 10.5, b: 1.5, c, p: 7, d: 1.6, y: EY - c * 0.5, ...o });
 const none = (o) => ({ a: 0.01, b: 0.01, c: 0, p: 2, d: 0.01, lift: -6, tilt: 0, ...o });
-// 目のつや。正本は右上に、ふちに沿って傾いた楕円がひとつ。左右で少し違う
-const shine = (x, dx = 0, dy = 0) => ({ ...(x < MX ? { x: x + 5.3 + dx, a: 4.3, b: 2.3, tilt: -0.92 } : { x: x + 4.3 + dx, a: 4.7, b: 2.7, tilt: -0.79 }), y: EY - 4.5 + dy, c: 0, p: 2, d: 0.35, lift: 0.1, on: [x + dx, EY + dy] });
 const mouth = (o = {}) => ({ x: MX, y: 168.5, a: 14, b: 1.5, c: 6.7, p: 5, d: 1.4, lift: 0, tilt: 0, ...o });
 const brow = (x, o = {}) => ({ x, y: 122, a: 7.5, b: 1.3, c: -2, p: 5, d: 1.2, lift: 0, tilt: 0, ...o });
 
 const BASE = {
   eyeR: eye(EL), eyeL: eye(ER),
-  shineR: shine(EL), shineL: shine(ER),
   mouth: mouth(), tongue: none({ x: MX, y: 170 }), teethUp: none({ x: MX, y: 170 }), teethLow: none({ x: MX, y: 176 }),
   browR: none({ x: EL, y: 140 }), browL: none({ x: ER, y: 140 }),
   tearR: none({ x: EL - 4, y: 158 }), tearL: none({ x: ER + 4, y: 158 }),
 };
-const noShine = { shineR: none({ x: EL, y: EY }), shineL: none({ x: ER, y: EY }) };
 const both = (f) => ({ eyeR: f(EL, 1), eyeL: f(ER, -1) });
 // まぶたが半分おりた目。平らに切った目の上に、まぶたの線を1本のせる。slant は外側が上がる向きの傾き
 const lidded = (y, slant, o = {}) => ({
-  ...both((x, m) => eye(x, { y, a: 9.2, b: 9.6, cut: [1.5, -m * slant], ...o })), ...noShine,
+  ...both((x, m) => eye(x, { y, a: 9.2, b: 9.6, cut: [1.5, -m * slant], ...o })),
   browR: brow(EL - 0.5, { y: y - 1.5, a: 13.5, tilt: -slant }), browL: brow(ER + 0.5, { y: y - 1.5, a: 13.5, tilt: slant }),
 });
 
 /** 設定シートの表情。ここにない「泣く・眠い・ウインク」は、同じ描き方でそろえた追加分 */
 export const EXPRESSIONS = {
-  Smile: { ...both((x) => arc(x, -6.5, { a: 11, y: EY - 1 })), ...noShine, mouth: mouth({ y: 172, a: 31, c: 15 }) },
-  BigGrin: { ...both((x) => arc(x, -6.5, { a: 11, y: EY - 3 })), ...noShine, mouth: mouth({ y: 175, a: 33, b: 17, c: 7, p: 2.7, d: 1.6 }), teethUp: { ...BASE.teethUp, y: 163.5, a: 23, b: 3.6, c: 4, p: 4, d: 1, lift: 1.3 }, teethLow: { ...BASE.teethLow, y: 188, a: 11, b: 2.2, c: 1, p: 3, d: 0.8, lift: 1.2 } },
+  Smile: { ...both((x) => arc(x, -6.5, { a: 11, y: EY - 1 })), mouth: mouth({ y: 172, a: 31, c: 15 }) },
+  BigGrin: { ...both((x) => arc(x, -6.5, { a: 11, y: EY - 3 })), mouth: mouth({ y: 175, a: 33, b: 17, c: 7, p: 2.7, d: 1.6 }), teethUp: { ...BASE.teethUp, y: 163.5, a: 23, b: 3.6, c: 4, p: 4, d: 1, lift: 1.3 }, teethLow: { ...BASE.teethLow, y: 188, a: 11, b: 2.2, c: 1, p: 3, d: 0.8, lift: 1.2 } },
   Serious: { ...lidded(148, 0.1), mouth: mouth({ y: 169, a: 16, c: 0, b: 1.3 }) },
   Surprised: { ...both((x) => eye(x, { a: 9.6, b: 12 })), mouth: mouth({ y: 181, a: 11, b: 17, c: 0, p: 2, d: 1.8 }) },
-  Shy: { ...both((x) => eye(x, { y: 146, a: 9, b: 9, under: [-3, 3.5] })), shineR: shine(EL, 0, 2), shineL: shine(ER, 0, 2), mouth: mouth({ y: 173, a: 25, c: 11 }) },
+  Shy: { ...both((x) => eye(x, { y: 146, a: 9, b: 9, under: [-3, 3.5] })), mouth: mouth({ y: 173, a: 25, c: 11 }) },
   Thinking: { ...both((x) => eye(x, { y: 144, a: 9.2, b: 9.4, under: [-4.5, 3] })), mouth: mouth({ y: 172, a: 22, c: 8, tilt: 0.2 }) },
   SlightlySad: { ...both((x) => eye(x, { a: 9.2, b: 9.6 })), mouth: mouth({ y: 164, a: 13, c: -6 }) },
   Sad: { ...lidded(148, -0.3), mouth: mouth({ y: 164, a: 18, c: -9.5 }) },
   Cry: { ...lidded(147, -0.3), mouth: mouth({ y: 166, a: 16, c: -8.5 }), tearR: { x: EL - 5, y: 165, a: 4.6, b: 7.6, c: 0, p: 2, d: 3, lift: 1.5, tilt: 0 }, tearL: { x: ER + 5, y: 165, a: 4.6, b: 7.6, c: 0, p: 2, d: 3, lift: 1.5, tilt: 0 } },
-  Sleepy: { ...both((x) => arc(x, 4.5)), ...noShine, mouth: mouth({ y: 171, a: 5.5, b: 5.8, c: 0, p: 2, d: 1.6 }), tongue: { ...BASE.tongue, x: MX, y: 173, a: 3, b: 2, d: 1, lift: 1.2 } },
-  Wink: { eyeL: arc(ER, -6), shineL: noShine.shineL },
-  Blink: { ...both((x) => arc(x, 3)), ...noShine },
+  Sleepy: { ...both((x) => arc(x, 4.5)), mouth: mouth({ y: 171, a: 5.5, b: 5.8, c: 0, p: 2, d: 1.6 }), tongue: { ...BASE.tongue, x: MX, y: 173, a: 3, b: 2, d: 1, lift: 1.2 } },
+  Wink: { eyeL: arc(ER, -6) },
+  Blink: { ...both((x) => arc(x, 3)) },
 };
 
 // ほほの赤みが増す表情と、薄い赤を重ねる枚数(設定シートの赤みを実測)
@@ -126,8 +122,8 @@ export function faceBlush(origin) {
   return g;
 }
 
-const COLORS = {
-  eye: srgb(11, 11, 11), shine: srgb(190, 188, 184), mouth: srgb(24, 15, 11), teeth: srgb(240, 236, 228), tongue: srgb(226, 120, 104),
+const COLORS = { // 目はつや消しの黒。光は描かない
+  eye: srgb(11, 11, 11), mouth: srgb(24, 15, 11), teeth: srgb(240, 236, 228), tongue: srgb(226, 120, 104),
   brow: srgb(18, 14, 12), tear: srgb(128, 200, 240),
 };
 const NU = 22, NV = 14;
@@ -142,8 +138,7 @@ function blob(s, origin, out) {
     if (s.cut) ly = Math.min(ly, s.cut[0] + s.cut[1] * lx); // まぶたで上を切る [高さ, 傾き]
     if (s.under) ly = Math.max(ly, s.under[0] - s.under[1] * (lx / s.a) ** 2); // 持ち上がったほほで下を切る [高さ, 丸み]
     const px = lx * ct - ly * st, py = lx * st + ly * ct, x = FX(s.x + px), y = FY(s.y) + fpx(py);
-    const on = s.on ? EYE_D * Math.sqrt(Math.max(0, 1 - ((s.x + px - s.on[0]) / 9.9) ** 2 - ((s.y - py - s.on[1]) / 10.4) ** 2)) : 0; // つやは目の丸みに沿わせる
-    out.push(x - origin.x, y - origin.y, faceZ(x, y) + fpx(on + s.lift + s.d * e * Math.sin(v)) - origin.z);
+    out.push(x - origin.x, y - origin.y, faceZ(x, y) + fpx(s.lift + s.d * e * Math.sin(v)) - origin.z);
   };
   point(-1, 0);
   for (let i = 1; i < NU; i++) for (let j = 0; j < NV; j++) point(-Math.cos((i / NU) * Math.PI), (j / NV) * Math.PI * 2);
@@ -160,13 +155,8 @@ export function faceFeatures(origin) {
       idx.push(o, at(1, j + 1), at(1, j), end, at(NU - 1, j), at(NU - 1, j + 1));
       for (let i = 1; i < NU - 1; i++) idx.push(at(i, j), at(i + 1, j + 1), at(i + 1, j), at(i, j), at(i, j + 1), at(i + 1, j + 1));
     }
-    const c = COLORS[n.replace(/([LR]|Up|Low)$/, '')], q = new THREE.Color();
-    for (let i = 0; i < per; i++) {
-      const height = Math.sin((Math.ceil(i / NV) / NU) * Math.PI) * Math.sin((((i - 1) % NV) / NV) * Math.PI * 2);
-      q.copy(c);
-      if (n.startsWith('shine')) q.lerpColors(COLORS.eye, c, Math.max(0, height) ** 3); // つやの縁は目の黒へぼかす
-      col.push(q.r, q.g, q.b);
-    }
+    const c = COLORS[n.replace(/([LR]|Up|Low)$/, '')];
+    for (let i = 0; i < per; i++) col.push(c.r, c.g, c.b);
   });
   const normals = (p) => {
     const g = new THREE.BufferGeometry();
