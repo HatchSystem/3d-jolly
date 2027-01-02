@@ -150,6 +150,51 @@ export function createClips(morphCount, blinkIndex) {
     Head: (t) => [-0.12 + 0.025 * Math.cos(TAU * 2 * (t - 0.1)), 0.1 * pump(t, 1), -0.03 * sin(t, 1, 0.08)],
   }, { Root: (t) => [0, rise(t), 0], Leg_L: (t) => stride(t + 0.5).move, Leg_R: (t) => stride(t).move }, {}, 50);
 
+  // 前転: 手をついて頭から丸まり、背中、おしりの順に床へ着けて1回転し、足で立つ。歩きと同じく、その場で回る(前へ進む分は差し引く)
+  // 体は腰を軸に回し、各瞬間の体の表面でいちばん低い点が床に着くように、高さを逆算する
+  const curve = (...keys) => (t) => { // [時刻, 値] の列を、行き過ぎのないなめらかな線でつなぐ
+    const n = keys.length, i = Math.min(n - 2, up(0, keys.findLastIndex(([k]) => k <= t))), slope = (j) => (keys[j + 1][1] - keys[j][1]) / (keys[j + 1][0] - keys[j][0]);
+    const at = (j) => { if (j < 1 || j > n - 2) return 0; const a = slope(j - 1), b = slope(j); return a * b > 0 ? (2 * a * b) / (a + b) : 0; };
+    const [t0, a] = keys[i], [t1, b] = keys[i + 1], h = t1 - t0, u = Math.min(1, (t - t0) / h);
+    return a * (1 + 2 * u) * (1 - u) ** 2 + b * u * u * (3 - 2 * u) + h * u * (1 - u) * (at(i) * (1 - u) - at(i + 1) * u);
+  };
+  const tumble = curve([0, 0], [0.08, 0.04], [0.22, 0.85], [0.34, 1.95], [0.48, 3.5], [0.6, 4.85], [0.71, 5.8], [0.8, TAU + 0.07], [0.9, TAU], [1, TAU]); // 腰の回転
+  const curl = curve([0, 0], [0.08, 0.2], [0.22, 1], [0.34, 1.2], [0.6, 1.2], [0.71, 0.75], [0.8, 0.12], [0.9, 0], [1, 0]); // 背中の丸まり
+  const tuck = curve([0, 0], [0.08, -0.06], [0.22, -0.75], [0.34, -0.7], [0.48, -0.95], [0.62, -0.95], [0.71, -0.35], [0.8, -0.07], [0.9, 0], [1, 0]); // 脚のたたみ
+  const crouch = curve([0, 0], [0.1, 0.045], [0.24, 0.02], [0.36, 0.03], [0.62, 0.04], [0.73, 0.045], [0.84, 0], [1, 0]); // 脚を体へ引き込む量
+  const reach = curve([0, 0], [0.07, 0.25], [0.2, -1.7], [0.3, -2.1], [0.44, -1.25], [0.6, -1.1], [0.72, -1.3], [0.84, -0.35], [0.94, 0], [1, 0]), elbow = curve([0, 0], [0.2, -0.15], [0.3, -0.25], [0.44, -0.8], [0.6, -0.8], [0.72, -0.25], [0.9, 0], [1, 0]);
+  const flat = (t) => { const a = tumble(t), r = a > Math.PI ? a - TAU : a; return Math.max(-0.7, Math.min(0.7, -(r + tuck(t)))) * (1 - smooth(1, 2, a) * (1 - smooth(4.8, 5.6, a))); }; // 着いている足の裏を床と平行にする
+  const spread = (t, m) => m * 0.16 * smooth(0, 0.2, t) * (1 - smooth(0.8, 0.95, t));
+  const rollRot = {
+    Hips: (t) => [tumble(t), 0, 0], Spine: (t) => [0.34 * curl(t), 0, 0], Chest: (t) => [0.3 * curl(t), 0, 0], Head: (t) => [0.36 * curl(t), 0, 0],
+    Leg_L: (t) => [tuck(t), 0, 0], Leg_R: (t) => [tuck(t), 0, 0], Foot_L: (t) => [flat(t), 0, 0], Foot_R: (t) => [flat(t), 0, 0],
+    Arm_L: (t) => [reach(t), 0, spread(t, 1)], Arm_R: (t) => [reach(t), 0, spread(t, -1)], ForeArm_L: (t) => [elbow(t), 0, 0], ForeArm_R: (t) => [elbow(t), 0, 0],
+  };
+  // 体の表面の点と、それを動かす骨。左右対称なので左半分だけ
+  const SKIN = [], FLUFF = 0.012; // 足裏のほかは毛の厚みの分だけ浮かせる
+  const solid = (x, y, z) => { const p = parts(x, y, z); return Math.min(p.torso, p.arm, p.leg) < 0; };
+  for (let x = 0; x < 0.45; x += 0.03) {
+    const keep = (y, z) => { const w = weights(x, y, z); SKIN.push([new THREE.Vector3(x, y, z), w.joints, w.weights, y > 0.06 ? FLUFF : 0]); };
+    for (let y = 0.02; y < 1.02; y += 0.02) for (const s of [1, -1]) for (let z = 0.36; z > -0.1; z -= 0.005) if (solid(x, y, s * z)) { keep(y, s * z); break; }
+    for (let z = -0.3; z <= 0.3; z += 0.02) { for (let y = -0.01; y < 0.3; y += 0.002) if (solid(x, y, z)) { keep(y, z); break; } for (let y = 1.03; y > 0.7; y -= 0.004) if (solid(x, y, z)) { keep(y, z); break; } }
+  }
+  const puppet = createBones(), inverse = puppet.map((_, i) => new THREE.Matrix4().makeTranslation(-J[NAMES[i]][1], -J[NAMES[i]][2], -J[NAMES[i]][3]));
+  const rollAt = (t) => {
+    for (const [b, f] of Object.entries(rollRot)) puppet[ID[b]].rotation.set(...f(t));
+    for (const s of ['L', 'R']) puppet[ID[`Leg_${s}`]].position.y = J[`Leg_${s}`][2] - J.Hips[2] + crouch(t);
+    puppet[0].updateMatrixWorld(true);
+    const m = puppet.map((b, i) => b.matrixWorld.clone().multiply(inverse[i])), v = new THREE.Vector3();
+    let low = 9, mid = 0;
+    for (const [p, joints, w, fluff] of SKIN) {
+      let y = 0, z = 0;
+      joints.forEach((j, i) => { if (w[i]) { v.copy(p).applyMatrix4(m[j]); y += v.y * w[i] / 255; z += v.z * w[i] / 255; } });
+      low = Math.min(low, y - fluff); mid += z / SKIN.length;
+    }
+    const foot = v.set(0, 0, 0).applyMatrix4(puppet[ID.Foot_L].matrixWorld).z, a = tumble(t), over = smooth(0, 0.8, a) * (1 - smooth(4.2, 5.6, a)); // 起き上がって足で立つ間は足を、かがんで転がる間は体の中心を、その場に留める
+    return [0, -low, -(foot + (mid - foot) * over)];
+  };
+  const roll = clip('Roll', 2.3, rollRot, { Hips: rollAt, Leg_L: (t) => [0, crouch(t), 0], Leg_R: (t) => [0, crouch(t), 0] }, {}, 40);
+
   const F = FLAG_POSE;
   const hold = clip('HoldFlag', 4, {
     Arm_L: (t) => [F.Arm_L[0] + 0.03 * sin(t), F.Arm_L[1], F.Arm_L[2]],
@@ -225,5 +270,5 @@ export function createClips(morphCount, blinkIndex) {
   const times = [0, 2.6, 2.68, 2.76, 2.86, 4];
   const values = times.flatMap((_, i) => Array.from({ length: morphCount }, (_, m) => (m === blinkIndex && (i === 2 || i === 3) ? 1 : 0)));
   const blink = new THREE.AnimationClip('Blink', 4, [new THREE.NumberKeyframeTrack('Face_Features.morphTargetInfluences', times, values)]);
-  return [idle, wave, walk, run, jump, hold, dance, ...gestures, blink];
+  return [idle, wave, walk, run, jump, roll, hold, dance, ...gestures, blink];
 }

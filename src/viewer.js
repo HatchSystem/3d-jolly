@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildFlag } from './props.js';
 import { unpack } from './unpack.js';
-import { flagMatrix } from './rig.js';
+import { flagMatrix, JOINTS } from './rig.js';
 import { parts } from './shape.js';
 
 const $ = (s) => document.querySelector(s);
@@ -55,26 +55,42 @@ const GLOWS = [
   [0.24, 0.02, 0.26, 0.0192, 0.0172, 0.0174, 0.4],
   [0.2, 0.14, 0.32, 0.0124, 0.0137, 0.0149, 0.4],
 ];
-for (const [x, y, z, r, g, b, reach] of GLOWS) {
+const glows = GLOWS.map(([x, y, z, r, g, b, reach]) => {
   const glow = new THREE.PointLight(new THREE.Color(r, g, b), 1, reach);
   glow.position.set(x, y, z);
   scene.add(glow);
-}
+  return glow;
+});
 
 // 接地影
-const blob = document.createElement('canvas'); blob.width = blob.height = 256;
-const g2 = blob.getContext('2d');
-function shade(x, rx, ry, stops) {
+const sheet = () => Object.assign(document.createElement('canvas'), { width: 256, height: 256 }).getContext('2d');
+function shade(g2, x, rx, ry, stops) {
   const gr = g2.createRadialGradient(0, 0, 0, 0, 0, 1);
   for (const [t, a] of stops) gr.addColorStop(t, `rgba(84,78,76,${a})`);
   g2.setTransform(rx, 0, 0, ry, 128 + x, 130); g2.fillStyle = gr; g2.fillRect(-1, -1, 2, 2);
 }
-shade(0, 110, 72, [[0, 0.17], [0.5, 0.1], [1, 0]]);
-for (const x of [-46, 46]) shade(x, 39, 56, [[0, 0.6], [0.86, 0.55], [1, 0]]); // 足のすぐ下だけ、細く濃い
-const contact = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(blob), transparent: true, depthWrite: false, toneMapped: false }));
-contact.onBeforeRender = () => { contact.material.opacity = Math.max(0.2, 1 - 9 * part('Root').position.y); }; // 跳んでいる間は薄くする
-contact.rotation.x = -Math.PI / 2; contact.position.y = 0.002;
-scene.add(contact);
+const soles = sheet(), round = sheet();
+shade(soles, 0, 110, 72, [[0, 0.17], [0.5, 0.1], [1, 0]]);
+for (const x of [-46, 46]) shade(soles, x, 39, 56, [[0, 0.6], [0.86, 0.55], [1, 0]]); // 足のすぐ下だけ、細く濃い
+shade(round, 0, 120, 120, [[0, 0.5], [0.4, 0.34], [0.75, 0.1], [1, 0]]); // 転がっている体の下
+const [contact, under] = [[soles, 0.72, 0.5], [round, 0.62, 0.5]].map(([{ canvas }, w, h]) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false, toneMapped: false }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.002;
+  scene.add(m);
+  return m;
+});
+const hip = new THREE.Vector3(), crown = new THREE.Vector3();
+function groundShadow() {
+  const jump = part('Root').position.y, { x, z } = part('Hips').quaternion, upright = 1 - 2 * (x * x + z * z); // upright: 1=立っている, -1=逆立ち
+  const ankles = ['L', 'R'].map((s) => part(`Foot_${s}`).getWorldPosition(new THREE.Vector3())), feet = Math.min(...ankles.map((a) => a.y)) - jump - JOINTS.Foot_L[2];
+  contact.material.opacity = Math.max(0.2, 1 - 9 * jump) * (1 - THREE.MathUtils.smoothstep(feet, 0.02, 0.06)); // 跳んでいる間は薄くし、両足が床を離れて転がる間は消す
+  contact.position.z = ((ankles[0].z + ankles[1].z) / 2) * (1 - THREE.MathUtils.smoothstep(upright, 0.95, 0.999)); // かがんで足が後ろへずれたら、影もついていく
+  under.material.opacity = 1 - THREE.MathUtils.smoothstep(upright, 0.3, 0.9);
+  part('Hips').localToWorld(hip.set(0, 0.05, -0.18)); part('Head').localToWorld(crown.set(0, 0.17, 0));
+  under.position.z = THREE.MathUtils.lerp(hip.z, crown.z, THREE.MathUtils.smoothstep(hip.y - crown.y, -0.4, 0.25)); // 床に近いほうの下へ
+  under.updateMatrixWorld(); contact.updateMatrixWorld();
+  for (const g of glows) g.intensity = 1 - under.material.opacity; // 足もとの照り返しは、床に近づいた頭や背中には当てない
+}
 
 const camera = new THREE.PerspectiveCamera(16, 1, 0.1, 50);
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -159,6 +175,7 @@ scene.onBeforeRender = (_, __, cam) => {
   crease.toRest.value.copy(body.skeleton.bones[chest].matrixWorld).invert().premultiply(restChest).multiply(cam.matrixWorld);
   renderer.toneMappingExposure = exposure(cam);
   crease.lifted.value.set(lift('L'), lift('R'));
+  groundShadow();
   face.morphTargetInfluences.forEach((v, i) => { blush.morphTargetInfluences[i] = v; });
 };
 // 腕を下ろした姿勢から、体に対してどれだけ回したか(0=下ろしている, 1=上げている)
@@ -214,7 +231,7 @@ $('#loading').remove();
 
 const mixer = new THREE.AnimationMixer(model);
 const FACES = { 基本: null, 笑顔: 'Smile', 大笑い: 'BigGrin', まじめ: 'Serious', 驚く: 'Surprised', 照れる: 'Shy', 考える: 'Thinking', 少し悲しい: 'SlightlySad', 悲しい: 'Sad', 泣く: 'Cry', 眠い: 'Sleepy', ウインク: 'Wink' };
-const MOVES = { 静止: null, 待機: 'Idle', あいさつ: 'Wave', 歩く: 'Walk', 走る: 'Run', ジャンプ: 'Jump', 旗を持つ: 'HoldFlag', 謎ダンス: 'Dance' };
+const MOVES = { 静止: null, 待機: 'Idle', あいさつ: 'Wave', 歩く: 'Walk', 走る: 'Run', ジャンプ: 'Jump', 前転: 'Roll', 旗を持つ: 'HoldFlag', 謎ダンス: 'Dance' };
 // 立っているあいだに選ぶと、手や頭も動く表情
 const GESTURES = { Surprised: 'PoseSurprised', Shy: 'PoseShy', Thinking: 'PoseThinking', SlightlySad: 'PoseSlightlySad', Sad: 'PoseSad' };
 let action, moving = '静止', expression = null;
