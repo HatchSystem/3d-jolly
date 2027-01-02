@@ -115,7 +115,9 @@ function leg(x, y, z) {
   const toe = 0.005 * (1 - smooth(0.0, 0.08, y)), front = smooth(0, 0.06, z - toe);
   const long = 1.03 + 0.2 * front * Math.exp(-(((y - 0.05) / 0.034) ** 2));
   const lift = (0.002 * smooth(0.05, 0.16, z) + 0.005 * smooth(0.06, 0.13, -z)) * (1 - smooth(0.0, 0.06, y));
-  return profileDistance(LEG, Math.hypot(x - LEG_X, (z - toe) / long), y - lift);
+  // 股のすき間は、正本もシートも上まで同じ幅の四角。足の付け根の内側だけ細くして、アーチにならないようにする
+  const slim = x < LEG_X ? 1 + 0.13 * smooth(Y(494), Y(468), y) : 1;
+  return profileDistance(LEG, Math.hypot((x - LEG_X) * slim, (z - toe) / long), y - lift);
 }
 
 // 先細りカプセル。zs は奥行き方向の扁平率
@@ -238,7 +240,7 @@ export function body(x, y, z, soft = false) {
     d -= 0.009 * Math.exp(-(((s - 0.022) / 0.024) ** 2)) * front; // ふちのふくらみ
     d = smax(d, -Math.max(s, -(p.torso + 0.026), -z), 0.021);
   }
-  d = smin(d, p.leg, 0.036);
+  d = smin(d, p.leg, lerp(0.016, 0.036, smooth(0.1, 0.2, Math.abs(x)))); // 内ももとお腹の下は境目をはっきりさせ、腰の外側はなだらかにつなぐ
   const f = armFree(y);
   // 肩は胴となじませ、脇から下は丸い腕が丸い胴に寄り添うだけにする(胴は削らない)。
   // 2つの丸みが交わる線が、そのまま腕と体のあいだのくぼみになる

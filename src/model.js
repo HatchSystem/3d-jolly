@@ -153,15 +153,19 @@ const tuft = (x, y, z) => 0.55 * noise(x * 110, y * 60, z * 110) + 1.7 * noise(x
 const TUFT = 0.015, TUFT_LONG = 1.7;
 /** 束の筋までの横のずれを out に入れ、[束の乱数, 筋からの離れ具合 0..1] を返す */
 function tuftSeed(p, n, flow, out) {
-  const i0 = Math.floor(p.x / TUFT), j0 = Math.floor(p.y / TUFT), k0 = Math.floor(p.z / TUFT);
+  const long = TUFT_LONG + 2 * belly(p), i0 = Math.floor(p.x / TUFT), j0 = Math.floor(p.y / TUFT), k0 = Math.floor(p.z / TUFT);
   let best = 1e9, id = 0;
   for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (let k = k0 - 1; k <= k0 + 1; k++) {
     const h = hash(i, j, k), x = (i + h) * TUFT - p.x, y = (j + ((h * 977) % 1)) * TUFT - p.y, z = (k + ((h * 7919) % 1)) * TUFT - p.z;
-    const a = x * flow.x + y * flow.y + z * flow.z, u = x * n.x + y * n.y + z * n.z, c = Math.max(0, x * x + y * y + z * z - a * a - u * u), d = c + (a * a) / (TUFT_LONG * TUFT_LONG) + 0.25 * u * u;
+    const a = x * flow.x + y * flow.y + z * flow.z, u = x * n.x + y * n.y + z * n.z, c = Math.max(0, x * x + y * y + z * z - a * a - u * u), d = c + (a * a) / (long * long) + 0.25 * u * u;
     if (d < best) { best = d; id = h; out.set(x - a * flow.x - u * n.x, y - a * flow.y - u * n.y, z - a * flow.z - u * n.z); }
   }
   return [(id * 31337) % 1, Math.min(1, out.length() / (0.55 * TUFT))];
 }
+/** お腹の正面(0..1)。正本では、ここの毛は縦にそろった長めの束になって見える */
+const belly = (p) => smooth(0, 0.1, p.z) * smooth(0.12, 0.16, p.y) * (1 - smooth(0.4, 0.5, p.y)) * (1 - smooth(0.2, 0.27, Math.abs(p.x)));
+/** お腹の正面の、縦に細長い淡い濃淡(1を中心に上下)。強くすると動かしたときに明滅する */
+const streak = (p) => 1 + 0.11 * belly(p) * noise(p.x * 230, p.y * 30, p.z * 40);
 const WAVE = 0.9, HAND_FUR = 0.6;
 let _near = 0; // 直前の comb() で求めた「顔の切り抜きへの近さ」(0..1)
 const _out = new THREE.Vector3();
@@ -195,7 +199,7 @@ function comb(p, n, flow) {
   scale *= 1 - Math.max(0.8 * thumbCrease(p.x, p.y, p.z), 0.3 * armCrease(p.x, p.y, p.z)); // くぼみの毛は短くして、明るい毛先が線にならないようにする
   flow.addScaledVector(n, -flow.dot(n)).normalize();
   // 毛束がうねって重なるよう、流れをゆるく左右に振る(設定シートの毛の拡大図)。顔のきわと足裏はそろえたまま
-  const wave = WAVE * (noise(p.x * 34, p.y * 26, p.z * 34) + 0.6 * noise(p.x * 75 + 9, p.y * 60, p.z * 75)) * (1 - _near) * smooth(0.02, 0.08, p.y);
+  const wave = WAVE * (1 - 0.85 * belly(p)) * (noise(p.x * 34, p.y * 26, p.z * 34) + 0.6 * noise(p.x * 75 + 9, p.y * 60, p.z * 75)) * (1 - _near) * smooth(0.02, 0.08, p.y);
   return flow.applyAxisAngle(n, wave), scale;
 }
 // 足とお腹の下は、光が回りこまないぶん束の谷が深く見える(0..1)
@@ -308,7 +312,7 @@ function buildStrands({ P, N, ao, index }, spread, lift) {
     const mix = (A, k) => w[0] * A[3 * I[0] + k] + w[1] * A[3 * I[1] + k] + w[2] * A[3 * I[2] + k];
     p.set(mix(P, 0), mix(P, 1), mix(P, 2)); n.set(mix(N, 0), mix(N, 1), mix(N, 2)).normalize();
     const shade = [mix(ao, 0), mix(ao, 1), mix(ao, 2)];
-    const scale = comb(p, n, flow), sk = weights(p.x, p.y, p.z), calm = 1 - _near, fuzz = rnd() < FUZZ;
+    const line = streak(p), scale = comb(p, n, flow), sk = weights(p.x, p.y, p.z), calm = 1 - _near, fuzz = rnd() < FUZZ;
     const [tl, off] = tuftSeed(p, n, flow, cc), lock = tuft(p.x, p.y, p.z) / 1.6;
     // 1画素より細い毛は、動かすと明滅する。寝た毛は太めに、1本の中の色差は小さくして抑える
     // うぶ毛は長さをばらけさせ、輪郭をふんわり消す
@@ -334,7 +338,7 @@ function buildStrands({ P, N, ao, index }, spread, lift) {
     const sole = soleness(n, p.y), depth = fuzz ? 0 : lerp(1, 0.25, up) * (1 + 0.45 * shadowed(p.y)) * (1 - 0.7 * sole);
     const v0 = lerp(0.985, 1.015, rnd()) + 0.05 * shadowed(p.y) + depth * (TONE * (0.45 - off) + 0.16 * (tl - 0.5) + 0.11 * lock);
     [0, 0, 1].forEach((t, k) => {
-      c.copy(FUR_ROOT).lerp(FUR_TIP, fuzz ? 0.9 : lerp(0.8, 1, t)).multiplyScalar(v0 * (t ? 1 : 1 - VALLEY * depth));
+      c.copy(FUR_ROOT).lerp(FUR_TIP, fuzz ? 0.9 : lerp(0.8, 1, t)).multiplyScalar(v0 * line * (t ? 1 : 1 - VALLEY * depth));
       multiply(c, HEM_SHADE, rimness(p.x, p.y, p.z) ** 2);
       multiply(c, SOLE_SHADE, sole);
       // 毛先へ向けて透かす。アルファを見ない表示先では、これまでどおり不透明な毛になる
