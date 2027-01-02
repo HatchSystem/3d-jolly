@@ -214,7 +214,7 @@ $('#loading').remove();
 
 const mixer = new THREE.AnimationMixer(model);
 const FACES = { 基本: null, 笑顔: 'Smile', 大笑い: 'BigGrin', まじめ: 'Serious', 驚く: 'Surprised', 照れる: 'Shy', 考える: 'Thinking', 少し悲しい: 'SlightlySad', 悲しい: 'Sad', 泣く: 'Cry', 眠い: 'Sleepy', ウインク: 'Wink' };
-const MOVES = { 静止: null, 待機: 'Idle', あいさつ: 'Wave', 歩く: 'Walk', ジャンプ: 'Jump', 旗を持つ: 'HoldFlag', 謎ダンス: 'Dance' };
+const MOVES = { 静止: null, 待機: 'Idle', あいさつ: 'Wave', 歩く: 'Walk', 走る: 'Run', ジャンプ: 'Jump', 旗を持つ: 'HoldFlag', 謎ダンス: 'Dance' };
 // 立っているあいだに選ぶと、手や頭も動く表情
 const GESTURES = { Surprised: 'PoseSurprised', Shy: 'PoseShy', Thinking: 'PoseThinking', SlightlySad: 'PoseSlightlySad', Sad: 'PoseSad' };
 let action, moving = '静止', expression = null;

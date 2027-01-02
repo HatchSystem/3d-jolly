@@ -124,17 +124,31 @@ export function createClips(morphCount, blinkIndex) {
   const SOLE = []; // 足裏の輪郭(足首から見た前後と高さ)。形の定義から直に求める
   for (let z = -0.2; z <= 0.2; z += 0.01) for (let y = -0.01; y < 0.05; y += 0.0005) if (parts(J.Foot_L[1], y, z).leg < 0) { SOLE.push([z, y - J.Foot_R[2]]); break; }
   // 足裏が床に沈んだり浮いたりしないよう、傾けた足の最も低い点から脚の付け根の上げ下げを逆算する
-  const step = (t) => {
-    const a = loop(LEG_X, t), toe = loop(TOE, t);
+  const gait = (foot, leg, sole, clear, height) => (t) => {
+    const a = loop(leg, t), toe = loop(sole, t);
     const low = J.Leg_R[2] - shin * Math.cos(a) + Math.min(...SOLE.map(([z, y]) => y * Math.cos(toe) - z * Math.sin(toe)));
-    return { leg: [a, 0, 0], foot: [toe - a, 0, 0], move: [0, up(0, loop(CLEAR, t)) - low - bob(t), loop(FOOT_Z, t) + shin * Math.sin(a)] };
+    return { leg: [a, 0, 0], foot: [toe - a, 0, 0], move: [0, up(0, loop(clear, t)) - low - height(t), loop(foot, t) + shin * Math.sin(a)] };
   };
+  const step = gait(FOOT_Z, LEG_X, TOE, CLEAR, bob);
   const walk = clip('Walk', 1, {
     Leg_R: (t) => step(t).leg, Leg_L: (t) => step(t + 0.5).leg, Foot_R: (t) => step(t).foot, Foot_L: (t) => step(t + 0.5).foot,
     Arm_L: (t) => [-0.26 * sin(t), 0, 0.07], Arm_R: (t) => [0.26 * sin(t), 0, -0.07],
     Spine: (t) => [0.02, 0.07 * sin(t, 1, 0.25), 0.025 * sin(t)],
     Head: (t) => [0.03, 0.03 * sin(t, 1, 0.25), -0.025 * sin(t)],
   }, { Hips: (t) => [0, bob(t), 0], Leg_L: (t) => step(t + 0.5).move, Leg_R: (t) => step(t).move });
+
+  // 走り: 歩きと同じ8つの姿のつなぎ方で、前へ傾き、ひじを曲げて腕を大きく振る。足が床を離れて両足とも浮く瞬間が、1周期に2回ある
+  // 右足は 0 で前に着き、0.35 あたりで後ろへ蹴り、そのあと裏を後ろへ返して前へ運ぶ
+  const rise = (t) => 0.024 * (1 - Math.cos(TAU * 2 * (t - 0.17))); // 体の上下。片足に乗ったとき最も低く、両足が浮いたとき最も高い
+  const stride = gait([0.1, 0.045, -0.03, -0.1, -0.135, -0.06, 0.06, 0.125], [-0.42, -0.18, 0.1, 0.42, 0.55, 0.15, -0.35, -0.55], [-0.12, 0, 0.03, 0.42, 0.75, 0.45, 0.02, -0.25], [0, 0, 0, 0.022, 0.06, 0.06, 0.045, 0.028], rise);
+  const pump = (t, m) => m * Math.cos(TAU * (t - 0.02)); // 腕の振り。反対側の足と一緒に前へ出る(1=前)
+  const run = clip('Run', 0.64, {
+    Leg_R: (t) => stride(t).leg, Leg_L: (t) => stride(t + 0.5).leg, Foot_R: (t) => stride(t).foot, Foot_L: (t) => stride(t + 0.5).foot,
+    Arm_L: (t) => [-0.2 - 0.62 * pump(t, 1), 0, 0.26], Arm_R: (t) => [-0.2 - 0.62 * pump(t, -1), 0, -0.26],
+    ForeArm_L: (t) => [-0.85 - 0.2 * pump(t, 1), -0.15, 0], ForeArm_R: (t) => [-0.85 - 0.2 * pump(t, -1), 0.15, 0],
+    Spine: (t) => [0.15, -0.08 * pump(t, 1), 0.03 * sin(t, 1, 0.08)], Chest: (t) => [0.07, -0.06 * pump(t, 1), 0],
+    Head: (t) => [-0.12 + 0.025 * Math.cos(TAU * 2 * (t - 0.1)), 0.1 * pump(t, 1), -0.03 * sin(t, 1, 0.08)],
+  }, { Root: (t) => [0, rise(t), 0], Leg_L: (t) => stride(t + 0.5).move, Leg_R: (t) => stride(t).move }, {}, 50);
 
   const F = FLAG_POSE;
   const hold = clip('HoldFlag', 4, {
@@ -211,5 +225,5 @@ export function createClips(morphCount, blinkIndex) {
   const times = [0, 2.6, 2.68, 2.76, 2.86, 4];
   const values = times.flatMap((_, i) => Array.from({ length: morphCount }, (_, m) => (m === blinkIndex && (i === 2 || i === 3) ? 1 : 0)));
   const blink = new THREE.AnimationClip('Blink', 4, [new THREE.NumberKeyframeTrack('Face_Features.morphTargetInfluences', times, values)]);
-  return [idle, wave, walk, jump, hold, dance, ...gestures, blink];
+  return [idle, wave, walk, run, jump, hold, dance, ...gestures, blink];
 }
