@@ -145,7 +145,7 @@ const CREASE = [
 ];
 // 輪郭のうぶ毛の色。そのままだと赤みが強く浮くので、正本のふちに合わせて白っぽく寄せる [陰の側, 明るい側]
 const RIM = [[0.89, 0.95, 1.03], [0.97, 1.015, 1.07]];
-const RIM_TOP = [0.9, 0.92, 1], RIM_FOOT = [0.95, 0.94, 0.98]; // 頭のてっぺんと足では、さらに落とす
+const RIM_TOP = [0.79, 0.82, 0.92], RIM_FOOT = [0.84, 0.82, 0.83]; // 頭のてっぺんと足では、いちばん外側だけさらに落とす
 const CAST = [1.05, 0.957, 0.87]; // 上げた腕が体に落とす影の色。部屋の光だけだと青灰色になるので、毛の中で跳ね返った光の黄みを足す
 const crease = { gapMap: { value: gapMap }, toRest: { value: new THREE.Matrix4() }, crease: { value: CREASE.map((c) => new THREE.Color(...c)) }, lifted: { value: new THREE.Vector2() }, rim: { value: [...RIM, RIM_TOP, RIM_FOOT].map((c) => new THREE.Color(...c)) }, castTint: { value: new THREE.Color(...CAST) } };
 const chest = body.skeleton.bones.findIndex((b) => b.name === 'Chest'), restChest = body.skeleton.boneInverses[chest].clone().invert();
@@ -195,9 +195,10 @@ vec3 tint = mix(mix(crease[arm], crease[arm + 1], smoothstep(0.26, 0.38, rest.y)
 outgoingLight *= mix(vec3(1.0), mix(tint, mix(min(tint, 1.0), vec3(1.0), 0.6), rest.x > 0.0 ? lifted.x : lifted.y), near); // 正本に合わせた明暗は腕を下ろした姿のもの。上げたら肩の明るさは消し、わきの陰は薄める
 outgoingLight *= mix(vec3(1.0), castTint, castShade * max(lifted.x, lifted.y) * (1.0 - vArm) * smoothstep(0.2, 0.3, rest.y));
 vec3 edge = mix(rim[0], rim[1], smoothstep(0.5, 0.85, luminance(outgoingLight)));
-edge *= mix(vec3(1.0), rim[2], smoothstep(0.84, 0.94, rest.y)) * mix(rim[3], vec3(1.0), smoothstep(0.08, 0.16, rest.y));
 edge = mix(edge, vec3(0.95, 0.96, 0.95), vArm * (rest.x > 0.0 ? lifted.x : lifted.y)); // 上げた腕の下側のふちが青白く浮かないようにする
-outgoingLight *= mix(edge, vec3(1.0), smoothstep(0.0, 0.5, dot(normal, normalize(vViewPosition))));
+float facing = dot(normal, normalize(vViewPosition));
+outgoingLight *= mix(edge, vec3(1.0), smoothstep(0.0, 0.5, facing));
+outgoingLight *= mix(mix(vec3(1.0), rim[2], smoothstep(0.84, 0.94, rest.y)) * mix(rim[3], vec3(1.0), smoothstep(0.08, 0.16, rest.y)), vec3(1.0), smoothstep(0.0, 0.35, facing));
 #include <opaque_fragment>`);
 }
 for (const o of [body, ...fur]) o.traverse((m) => { for (const t of m.isMesh ? [m.material].flat() : []) t.onBeforeCompile = shadeCrease; });

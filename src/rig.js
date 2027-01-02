@@ -43,7 +43,8 @@ export function weights(x, y, z) {
   const leg = (1 - arm) * smooth(-0.03, 0.03, p.torso - p.leg);
   const rest = 1 - arm - leg;
 
-  const head = smooth(Y(262), Y(222), y);
+  // 肩では頭の骨の効きをもっと上から始める。頭を手の側へ傾けたとき、上げた腕とぶつかって皮が裏返り、毛が内側を向くのを防ぐ
+  const up = 36 * smooth(0.18, 0.25, Math.abs(x)), head = smooth(Y(262 - up), Y(222 - up), y);
   const chest = smooth(Y(365), Y(300), y) * (1 - head);
   const spine = smooth(Y(440), Y(370), y) * (1 - head) - chest;
   add('Head', rest * head); add('Chest', rest * chest); add('Spine', rest * Math.max(0, spine));
