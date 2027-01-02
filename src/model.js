@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { body, parts, normal, openingDistance, armCenterX, armFree, armCrease, armSlit, SLIT_TOP, thumbCrease, faceRadius, hem, clamp, lerp, smooth, px } from './shape.js';
+import { body, parts, normal, openingDistance, armCenterX, armFree, armCrease, armSlit, thumbCrease, faceRadius, hem, clamp, lerp, smooth, px } from './shape.js';
 import { surfaceNets } from './mesher.js';
 import { createBones, createClips, weights, JOINTS } from './rig.js';
 import { faceSkin, faceFeatures, faceBlush, EXPRESSIONS } from './face.js';
@@ -203,7 +203,7 @@ const underFace = (x, y, z, r = 1) => z > 0 && y > 0.5 && faceRadius(x, y) < r;
 
 function buildShells(f, step, layers, height, fs = f) {
   const { position: P, index } = surfaceNets(f, [-0.47, -0.03, -0.36], [0.47, 1.03, 0.45], step);
-  const count = P.length / 3, N = new Float32Array(P.length), F = new Float32Array(P.length), H = new Float32Array(count), tone = new Float32Array(count), ao = new Float32Array(P.length), edge = new Float32Array(count).fill(1), onArm = new Uint8Array(count), valley = new Float32Array(count), sole = new Float32Array(count), skin = [];
+  const count = P.length / 3, N = new Float32Array(P.length), F = new Float32Array(P.length), H = new Float32Array(count), tone = new Float32Array(count), ao = new Float32Array(P.length), edge = new Float32Array(count).fill(1), valley = new Float32Array(count), sole = new Float32Array(count), skin = [];
   const p = new THREE.Vector3(), n = new THREE.Vector3(), flow = new THREE.Vector3();
   for (let i = 0; i < count; i++) {
     p.fromArray(P, 3 * i);
@@ -218,14 +218,12 @@ function buildShells(f, step, layers, height, fs = f) {
     tone[i] = (1 + 0.025 * grain(p.x * 0.5, p.y * 0.5, p.z * 0.5) + 0.065 * (1 - 0.7 * up) * tuft(p.x, p.y, p.z)) * (1 + 0.05 * shadowed(p.y));
     softenRim(n, k).toArray(N, 3 * i); flow.toArray(F, 3 * i);
     skin.push(weights(p.x, p.y, p.z));
-    const q = parts(p.x, p.y, p.z); onArm[i] = q.arm < q.torso ? 1 : 0;
   }
   // 面ごとに向きの近い軸から模様を投影する。模様は乱数なので継ぎ目は見えない
   const ids = new Map(), verts = [], tris = [];
   for (let t = 0; t < index.length; t += 3) {
     const [a, b, c] = [index[t], index[t + 1], index[t + 2]];
     if (underFace((P[3 * a] + P[3 * b] + P[3 * c]) / 3, (P[3 * a + 1] + P[3 * b + 1] + P[3 * c + 1]) / 3, (P[3 * a + 2] + P[3 * b + 2] + P[3 * c + 2]) / 3, 0.95)) continue;
-    if (onArm[a] + onArm[b] + onArm[c] === 1 || onArm[a] + onArm[b] + onArm[c] === 2) { if (P[3 * a + 1] < SLIT_TOP) continue; } // 腕と胴にまたがる毛は、腕を上げると伸びてしまう
     const m = [0, 1, 2].map((k) => Math.abs(N[3 * a + k] + N[3 * b + k] + N[3 * c + k])), axis = m[0] > m[1] && m[0] > m[2] ? 0 : m[1] > m[2] ? 1 : 2;
     for (const v of [a, b, c]) {
       const key = v * 3 + axis;
@@ -266,10 +264,24 @@ function buildShells(f, step, layers, height, fs = f) {
 
 // うぶ毛の割合 / 寝た毛の浮き / 束の丸み / 束の筋と谷の濃淡 / 根元の高さ(下毛の厚みに対して) / 根元の暗さ
 const FUZZ = 0.8, LIFT = 0.18, ROUND = 0.6, TONE = 0.42, ROOT = 0.75, VALLEY = 0.1;
+
+const ARM_BONES = new Set(Object.keys(JOINTS).flatMap((n, i) => (/Arm|Hand/.test(n) ? [i] : [])));
+const RAISE = 1.6; // いちばん高く腕を上げる動き(ジャンプ)の角度
+/** 腕を上げたとき、わきの下で皮が伸びて増える面積。その分だけ毛を足しておかないと、地肌が透ける */
+function stretched(P, a, b, c) {
+  const at = (i, up) => {
+    const [x, y, z] = [P[3 * i], P[3 * i + 1], P[3 * i + 2]], m = x < 0 ? -1 : 1, { joints, weights: w } = weights(x, y, z);
+    const arm = up * joints.reduce((s, j, k) => s + (ARM_BONES.has(j) ? w[k] / 255 : 0), 0), [, ax, ay] = JOINTS.Arm_L, u = x * m - ax, v = y - ay;
+    return [lerp(u, u * Math.cos(RAISE) - v * Math.sin(RAISE), arm), lerp(v, u * Math.sin(RAISE) + v * Math.cos(RAISE), arm), z];
+  };
+  const area = (up) => { const [p, q, r] = [a, b, c].map((i) => at(i, up)), e = q.map((t, k) => t - p[k]), f = r.map((t, k) => t - p[k]); return Math.hypot(e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]); };
+  return Math.max(0, area(1) - area(0));
+}
+
 /** 上毛。裏から見ても法線が反転しないよう、表裏の三角形を両方持つ。lift は下毛に埋もれないための根元の高さ */
-function buildStrands({ P, N, ao, index }, count, lift) {
-  const rnd = mulberry(20261225), tris = index.length / 3, cdf = new Float64Array(tris);
-  let area = 0;
+function buildStrands({ P, N, ao, index }, spread, lift) {
+  const rnd = mulberry(20261225), tris = index.length / 3, cdf = new Float64Array(tris), cdfUp = new Float64Array(tris);
+  let area = 0, grown = 0;
   const v = (i) => [P[3 * i], P[3 * i + 1], P[3 * i + 2]];
   for (let t = 0; t < tris; t++) {
     const [a, b, c] = [v(index[3 * t]), v(index[3 * t + 1]), v(index[3 * t + 2])];
@@ -277,15 +289,18 @@ function buildStrands({ P, N, ao, index }, count, lift) {
     const hidden = underFace((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3);
     area += hidden ? 0 : Math.hypot(e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]);
     cdf[t] = area;
+    grown += Math.abs(a[0]) > 0.12 ? stretched(P, index[3 * t], index[3 * t + 1], index[3 * t + 2]) : 0;
+    cdfUp[t] = grown;
   }
+  const count = spread + Math.round((spread * grown) / area); // 増えた分(約3%)は、わきの下に足す毛
   const pos = new Float32Array(count * 9), nor = new Float32Array(count * 9), col = new Uint8Array(count * 12);
   const jo = new Uint8Array(count * 12), we = new Uint8Array(count * 12), idx = new Uint32Array(count * 6), c = new THREE.Color();
   const n = new THREE.Vector3(), flow = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3(), p = new THREE.Vector3(), r = new THREE.Vector3(), nn = new THREE.Vector3(), cc = new THREE.Vector3();
 
   for (let s = 0; s < count; s++) {
-    const target = rnd() * area;
+    const under = s >= spread, sum = under ? cdfUp : cdf, target = rnd() * (under ? grown : area);
     let lo = 0, hi = tris - 1;
-    while (lo < hi) { const m = (lo + hi) >> 1; if (cdf[m] < target) lo = m + 1; else hi = m; }
+    while (lo < hi) { const m = (lo + hi) >> 1; if (sum[m] < target) lo = m + 1; else hi = m; }
     let a = rnd(), b = rnd();
     if (a + b > 1) { a = 1 - a; b = 1 - b; }
     const w = [1 - a - b, a, b], I = [0, 1, 2].map((k) => index[3 * lo + k]);
@@ -366,7 +381,7 @@ export function buildCharacter({ fur = 240000, step = 0.0078 } = {}) {
   skinned('Body', base.geometry, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 1, sheen: fur ? 0 : 0.6, sheenRoughness: 0.6, sheenColor: color('#fff0d8') }));
   if (fur) {
     const shells = Array.from({ length: SHELLS }, (_, L) => shellPile(L));
-    const under = new THREE.SkinnedMesh(buildShells(split(0.008), 0.011, SHELLS, SHELL_HEIGHT, fs), shells);
+    const under = new THREE.SkinnedMesh(buildShells(split(0.007), 0.011, SHELLS, SHELL_HEIGHT, fs), shells); // 切れ目は地肌より浅くすると腕と胴のあいだに膜が張り、深くするとわきの下で地肌がのぞく
     under.name = 'Fur_Under';
     group.add(under);
     under.bind(skeleton, new THREE.Matrix4());

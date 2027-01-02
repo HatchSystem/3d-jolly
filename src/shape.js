@@ -223,7 +223,6 @@ export function armCrease(x, y, z) {
 }
 
 /** 脇から下で腕と胴を切り離す、細い切れ目(正の値=すき間)。くっついたままだと、腕を上げたとき皮が膜のように伸びる */
-export const SLIT_TOP = Y(312);
 export function armSlit(x, y, z, half) {
   if (y > Y(290) || y < Y(440) || Math.abs(x) < 0.18) return -1;
   const p = parts(x, y, z);
